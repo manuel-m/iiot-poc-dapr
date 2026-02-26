@@ -1,0 +1,278 @@
+services:
+  # --- MQTT Broker ---
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: iiot-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-log:/mosquitto/log
+    restart: unless-stopped
+
+  # --- Kafka (KRaft mode, no Zookeeper) ---
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: iiot-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: "POC-IIoT-APS-2026"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # --- InfluxDB (time-series) ---
+  influxdb:
+    image: influxdb:2
+    container_name: iiot-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: adminpassword
+      DOCKER_INFLUXDB_INIT_ORG: iiot-poc
+      DOCKER_INFLUXDB_INIT_BUCKET: sensors
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: my-super-secret-token
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+    restart: unless-stopped
+
+  # --- MongoDB (alerts + rules) ---
+  mongodb:
+    image: mongo:7
+    container_name: iiot-mongodb
+    ports:
+      - "27017:27017"
+    command: ["mongod", "--replSet", "rs0"]
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: mongosh --eval "db.adminCommand('ping')" --quiet
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # --- MongoDB replica set init (runs once then exits) ---
+  mongo-init:
+    image: mongo:7
+    container_name: iiot-mongo-init
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    entrypoint: mongosh
+    command: >
+      --host mongodb --eval '
+      try { rs.status() } catch(e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongodb:27017" }] }) }
+      '
+    restart: "no"
+
+  # --- Kafka topic init (runs once then exits) ---
+  kafka-init:
+    image: apache/kafka:3.7.0
+    container_name: iiot-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: /bin/bash
+    command: |
+      -c '
+      for topic in sensor-data alerts; do
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+          --create --if-not-exists --topic $$topic \
+          --partitions 1 --replication-factor 1
+      done
+      '
+    restart: "no"
+
+  # Application service
+  bridge:
+    build: ./bridge
+    container_name: iiot-bridge
+    depends_on:
+      mosquitto:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    environment:
+      APP_PORT: "3000"
+    restart: unless-stopped
+
+  # Dapr sidecar for the bridge
+  bridge-dapr:
+    image: daprio/daprd:1.16.9
+    container_name: iiot-bridge-dapr
+    command:
+      [
+        "./daprd",
+        "--app-id", "bridge",
+        "--app-port", "3000",
+        "--dapr-http-port", "3500",
+        "--resources-path", "/components",
+      ]
+    volumes:
+      - ./dapr/components:/components
+    network_mode: "service:bridge"
+    depends_on:
+      - bridge
+    restart: unless-stopped
+
+  # Consumer service
+  consumer:
+    build: ./consumer
+    container_name: iiot-consumer
+    ports:
+    - "9229:9229"    # debug
+    depends_on:
+      kafka:
+        condition: service_healthy
+      influxdb:
+        condition: service_started
+    environment:
+      APP_PORT: "3001"
+      INFLUX_URL: "http://influxdb:8086"
+      INFLUX_TOKEN: "my-super-secret-token"
+      INFLUX_ORG: "iiot-poc"
+      INFLUX_BUCKET: "sensors"
+    restart: unless-stopped
+
+  # Dapr sidecar for the consumer
+  consumer-dapr:
+    image: daprio/daprd:1.16.9
+    container_name: iiot-consumer-dapr
+    command:
+      [
+        "./daprd",
+        "--app-id", "consumer",
+        "--app-port", "3001",
+        "--dapr-http-port", "3500",
+        "--resources-path", "/components",
+      ]
+    volumes:
+      - ./dapr/components:/components
+    network_mode: "service:consumer"
+    depends_on:
+      - consumer
+    restart: unless-stopped
+
+  # API service
+  api:
+    build: ./api
+    container_name: iiot-api
+    ports:
+      - "3002:3002"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      influxdb:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+    environment:
+      PORT: "3002"
+      INFLUX_URL: "http://influxdb:8086"
+      INFLUX_TOKEN: "my-super-secret-token"
+      INFLUX_ORG: "iiot-poc"
+      MONGO_URL: "mongodb://mongodb:27017"
+      MONGO_DB: "iiot-alerts"
+    restart: unless-stopped
+
+  api-dapr:
+    image: daprio/daprd:1.16.9
+    container_name: iiot-api-dapr
+    command:
+      [
+        "./daprd",
+        "--app-id", "api",
+        "--app-port", "3002",
+        "--dapr-http-port", "3500",
+        "--resources-path", "/components",
+      ]
+    volumes:
+      - ./dapr/components:/components
+    network_mode: "service:api"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Dashboard (React + nginx)
+  dashboard:
+    build: ./dashboard
+    container_name: iiot-dashboard
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Rule Engine seed (runs once then exits)
+  rule-engine-seed:
+    build: ./rule-engine
+    container_name: iiot-rule-engine-seed
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGO_URL: "mongodb://mongodb:27017"
+      MONGO_DB: "iiot-alerts"
+    command: ["node", "src/seed.js"]
+    restart: "no"
+
+  # Rule Engine service
+  rule-engine:
+    build: ./rule-engine
+    container_name: iiot-rule-engine
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      rule-engine-seed:
+        condition: service_completed_successfully
+    environment:
+      APP_PORT: "3003"
+      MONGO_URL: "mongodb://mongodb:27017"
+      MONGO_DB: "iiot-alerts"
+    restart: unless-stopped
+
+  rule-engine-dapr:
+    image: daprio/daprd:1.16.9
+    container_name: iiot-rule-engine-dapr
+    command:
+      [
+        "./daprd",
+        "--app-id", "rule-engine",
+        "--app-port", "3003",
+        "--dapr-http-port", "3500",
+        "--resources-path", "/components",
+      ]
+    volumes:
+      - ./dapr/components:/components
+    network_mode: "service:rule-engine"
+    depends_on:
+      - rule-engine
+    restart: unless-stopped
+
+volumes:
+  mosquitto-data:
+  mosquitto-log:
+  influxdb-data:
+  kafka-data:
+  mongodb-data:
