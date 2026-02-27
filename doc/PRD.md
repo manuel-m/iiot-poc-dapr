@@ -13,7 +13,8 @@ Build a **proof of concept** IIoT (Industrial Internet of Things) platform capab
 - Evaluating configurable threshold rules through a dedicated **Rule Engine** service
 - Providing a **SCADA Tag Registry** mapping NodeIds to tag names with alarm limits (HiHi/Hi/Lo/LoLo)
 - Exposing data through a **REST API + WebSocket**
-- Visualizing everything in a **real-time React dashboard** with SCADA-inspired views: Process View (synoptic), Alarm Manager (with shelving), and Tag Browser (address space tree)
+- Visualizing everything in a **real-time React dashboard** with SCADA-inspired views: Monitor (tag browser + per-machine charts), Process View (synoptic), and Alarm Manager (with shelving)
+- Controlling individual machines via **MQTT commands** (start/stop) through a Mosquitto broker, separating the data path (OPC UA) from the control path (MQTT)
 
 The POC simulates an industrial environment with temperature, pressure and vibration sensors exposed through an OPC UA server.
 
@@ -22,6 +23,7 @@ The POC simulates an industrial environment with temperature, pressure and vibra
 ```mermaid
 graph LR
     OPCUA_SRV["OPC UA Server<br/>(node-opcua :4840)"]
+    MQTT["Mosquitto<br/>(MQTT :1883)"]
     OPCUA_GW["OPC UA Gateway<br/>(MonitoredItems)"]
     KAFKA["Kafka<br/>(Event Bus)"]
     CONSUMER["Consumer<br/>(Node.js + Dapr sidecar)"]
@@ -31,6 +33,8 @@ graph LR
     API["Express API<br/>(REST + WS + Dapr sidecar)"]
     DASH["React Dashboard<br/>(SCADA views)"]
 
+    API -->|"MQTT publish"| MQTT
+    MQTT -->|"start/stop commands"| OPCUA_SRV
     OPCUA_SRV -->|"subscriptions"| OPCUA_GW
     OPCUA_GW -->|"Dapr pub/sub<br/>sensor-data topic"| KAFKA
     KAFKA -->|"Dapr pub/sub"| CONSUMER
@@ -72,6 +76,9 @@ sequenceDiagram
     D->>A: GET/PUT/POST/DELETE /api/rules
     D->>A: PATCH /api/alerts/:id/ack
     D->>A: PATCH /api/alerts/:id/shelve
+    D->>A: POST /api/machines/:id/start|stop
+    A->>MQTT: publish factory/commands/{machineId}
+    MQTT->>OPCUA: start/stop machine simulation
 ```
 
 ## 4. Tech Stack
@@ -80,6 +87,7 @@ sequenceDiagram
 |-------------------|--------------------|----------------------------------------------------------------|
 | OPC UA Server     | node-opcua          | OPC UA information model, address space, namespaces, NodeIds   |
 | OPC UA Gateway    | node-opcua-client   | Client subscriptions, monitored items, OT→IT gateway pattern   |
+| MQTT Broker       | Mosquitto 2.x       | Machine command/control (start/stop), lightweight pub/sub      |
 | Event Bus         | Kafka (KRaft)      | Producer/consumer decoupling, scalability, replay              |
 | Dapr Runtime      | Dapr 1.16+          | Sidecar abstraction for pub/sub, no vendor lock-in             |
 | Dapr Components   | YAML config         | Declarative pub/sub (Kafka) config                             |

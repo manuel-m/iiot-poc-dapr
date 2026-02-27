@@ -10,6 +10,7 @@ An OPC UA server exposes a structured information model of a simulated factory (
 | Layer | Technology |
 |---|---|
 | OPC UA | node-opcua (server), node-opcua-client (gateway) |
+| Command/Control | Mosquitto (MQTT broker) |
 | Messaging | Apache Kafka (KRaft) |
 | Abstraction | Dapr sidecars (pub/sub) |
 | Storage | InfluxDB (time-series), MongoDB (alerts + rules) |
@@ -31,6 +32,7 @@ graph TB
         KAFKA["Kafka (KRaft)<br/>:9092"]
         INFLUX["InfluxDB<br/>:8086"]
         MONGO["MongoDB<br/>:27017"]
+        MQTT["Mosquitto<br/>:1883"]
     end
 
     subgraph OPC UA
@@ -55,6 +57,8 @@ graph TB
     RULE -->|publish alerts| KAFKA
     API -->|query| INFLUX
     API -->|query| MONGO
+    API -->|"MQTT commands"| MQTT
+    MQTT -->|"start/stop"| OPCUA_SRV
     BROWSER -->|HTTP / WebSocket| DASH
     DASH -->|reverse proxy /api, /ws| API
 ```
@@ -125,6 +129,28 @@ flowchart LR
 
 ---
 
+## Machine Command Flow (MQTT)
+
+The dashboard can start/stop individual machines via MQTT:
+
+```mermaid
+sequenceDiagram
+    participant UI as Dashboard
+    participant API as API Server
+    participant MQTT as Mosquitto
+    participant SRV as OPC UA Server
+
+    UI->>API: POST /api/machines/:id/start
+    API->>MQTT: publish factory/commands/{machineId}
+    MQTT->>SRV: {command: "start"}
+    SRV->>SRV: startMachineSimulation(machineId)
+    SRV->>MQTT: publish factory/status/{machineId}
+```
+
+Each machine runs its own `setInterval` for simulation. Starting/stopping a machine only affects that machine's interval.
+
+---
+
 ## Startup Dependencies
 
 Derived from `docker-compose.yaml` `depends_on` conditions.
@@ -134,6 +160,7 @@ graph LR
     KFK["kafka"]
     IDB["influxdb"]
     MDB["mongodb"]
+    MQTT["mosquitto"]
 
     MDB -->|started| MONGO_INIT["mongo-init<br/>(one-shot)"]
     KFK -->|healthy| KFK_INIT["kafka-init<br/>(one-shot)"]
@@ -144,13 +171,15 @@ graph LR
     KFK -->|healthy| API["api"]
     IDB -->|started| API
     MDB -->|healthy| API
+    MQTT -->|started| API
 
     MDB -->|healthy| SEED["rule-engine-seed<br/>(one-shot)"]
     SEED -->|completed| RULE["rule-engine"]
     KFK -->|healthy| RULE
     MDB -->|healthy| RULE
 
-    OPCUA_SRV["opcua-server"] -->|started| OPCUA_GW["opcua-gateway"]
+    MQTT -->|started| OPCUA_SRV["opcua-server"]
+    OPCUA_SRV -->|started| OPCUA_GW["opcua-gateway"]
     KFK -->|healthy| OPCUA_GW
 
     API --> DASH["dashboard"]
@@ -289,19 +318,20 @@ Indexes: `timestamp` (desc), compound `severity` + `acknowledged`.
 | 3 | `mongodb` | mongo:7 | iiot-mongodb | 27017 | Document DB (replica set) |
 | 4 | `mongo-init` | mongo:7 | iiot-mongo-init | — | Init rs0 (one-shot) |
 | 5 | `kafka-init` | apache/kafka:3.7.0 | iiot-kafka-init | — | Create topics (one-shot) |
-| 6 | `opcua-server` | ./opcua-server | iiot-opcua-server | 4840 | OPC UA server + simulation |
-| 7 | `opcua-gateway` | ./opcua-gateway | iiot-opcua-gateway | 3004 | OPC UA → Kafka gateway |
-| 8 | `opcua-gateway-dapr` | daprio/daprd:1.16.9 | iiot-opcua-gateway-dapr | 3500 | Dapr sidecar |
-| 9 | `consumer` | ./consumer | iiot-consumer | 3001 | Kafka → InfluxDB writer |
-| 10 | `consumer-dapr` | daprio/daprd:1.16.9 | iiot-consumer-dapr | 3500 | Dapr sidecar |
-| 11 | `api` | ./api | iiot-api | 3002 | REST + WebSocket server |
-| 12 | `api-dapr` | daprio/daprd:1.16.9 | iiot-api-dapr | 3500 | Dapr sidecar |
-| 13 | `dashboard` | ./dashboard | iiot-dashboard | 5173→80 | React UI (SCADA views, Nginx) |
-| 14 | `rule-engine-seed` | ./rule-engine | iiot-rule-engine-seed | — | Seed default rules (one-shot) |
-| 15 | `rule-engine` | ./rule-engine | iiot-rule-engine | 3003 | Alert rule evaluator |
-| 16 | `rule-engine-dapr` | daprio/daprd:1.16.9 | iiot-rule-engine-dapr | 3500 | Dapr sidecar |
+| 6 | `mosquitto` | eclipse-mosquitto:2 | iiot-mosquitto | 1883 | MQTT broker (machine commands) |
+| 7 | `opcua-server` | ./opcua-server | iiot-opcua-server | 4840 | OPC UA server + simulation |
+| 8 | `opcua-gateway` | ./opcua-gateway | iiot-opcua-gateway | 3004 | OPC UA → Kafka gateway |
+| 9 | `opcua-gateway-dapr` | daprio/daprd:1.16.9 | iiot-opcua-gateway-dapr | 3500 | Dapr sidecar |
+| 10 | `consumer` | ./consumer | iiot-consumer | 3001 | Kafka → InfluxDB writer |
+| 11 | `consumer-dapr` | daprio/daprd:1.16.9 | iiot-consumer-dapr | 3500 | Dapr sidecar |
+| 12 | `api` | ./api | iiot-api | 3002 | REST + WebSocket server |
+| 13 | `api-dapr` | daprio/daprd:1.16.9 | iiot-api-dapr | 3500 | Dapr sidecar |
+| 14 | `dashboard` | ./dashboard | iiot-dashboard | 5173→80 | React UI (SCADA views, Nginx) |
+| 15 | `rule-engine-seed` | ./rule-engine | iiot-rule-engine-seed | — | Seed default rules (one-shot) |
+| 16 | `rule-engine` | ./rule-engine | iiot-rule-engine | 3003 | Alert rule evaluator |
+| 17 | `rule-engine-dapr` | daprio/daprd:1.16.9 | iiot-rule-engine-dapr | 3500 | Dapr sidecar |
 
-Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`.
+Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`, `mosquitto-data`.
 
 ---
 
@@ -322,6 +352,7 @@ Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`.
 | `OPCUA_HOSTNAME` | `opcua-server` | opcua-server |
 | `OPCUA_ENDPOINT` | `opc.tcp://opcua-server:4840/UA/IIoTServer` | opcua-gateway |
 | `SIMULATION_INTERVAL_MS` | `2000` | opcua-server |
+| `MQTT_BROKER_URL` | `mqtt://mosquitto:1883` | opcua-server, api |
 | `PUBLISHING_INTERVAL_MS` | `1000` | opcua-gateway |
 | `SAMPLING_INTERVAL_MS` | `1000` | opcua-gateway |
 
@@ -340,3 +371,7 @@ Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`.
 **OPC UA Gateway Pattern** — The gateway browses the server's address space at startup to discover all sensor NodeIds, then creates a subscription with MonitoredItems. On each DataValue change, it maps OPC UA concepts (StatusCode → `qualityCode`, sourceTimestamp, serverTimestamp) to the pipeline format and publishes to Kafka via Dapr. This demonstrates the standard OT→IT gateway pattern.
 
 **SCADA Tag Registry** — The API exposes a tag registry (`GET /api/tags`) mapping OPC UA NodeIds to SCADA-style tag names (e.g., `M001_TEMP`) with engineering units and four-level alarm limits (HiHi/Hi/Lo/LoLo) per ISA-18.2 conventions.
+
+**MQTT Command/Control** — Machine start/stop commands flow from the dashboard through the API to an MQTT broker (Mosquitto). The OPC UA server subscribes to `factory/commands/+` and starts/stops per-machine simulation intervals. Status acknowledgments are published to `factory/status/{machineId}`. This separates the data path (OPC UA → Kafka) from the control path (MQTT).
+
+**Per-machine Simulation** — Each machine runs its own `setInterval` (stored in a `Map`), allowing individual machines to be started/stopped independently via MQTT commands without affecting other machines.

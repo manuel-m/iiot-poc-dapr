@@ -10,7 +10,7 @@ Replace the MQTT data path with OPC UA as the sole sensor data source, teaching 
 4. **Tag Registry** — SCADA-style tag-based addressing with alarm limits (HiHi/Hi/Lo/LoLo)
 5. **SCADA Dashboard Views** — Process View (synoptic), Alarm Manager (with shelving), Tag Browser (address space tree)
 
-The MQTT data path (Mosquitto, Bridge, Dapr MQTT binding) has been removed. OPC UA is the only data source into Kafka.
+OPC UA is the only data source into Kafka. MQTT (Mosquitto) is used separately for machine command/control (start/stop).
 
 ## Prerequisites
 
@@ -60,24 +60,29 @@ new OPCUAServer({
 
 The `hostname` setting is critical in Docker: without it the server advertises the container ID (e.g., `opc.tcp://f887d1ea986c:4840`) which won't resolve from other containers.
 
-### 1.4 Simulation
+### 1.4 Per-machine Simulation
 
-A `setInterval` loop (default 2000ms) updates all live values in memory. Each variable's `get()` callback reads from this in-memory store. Same sensor ranges and 10% anomaly probability as the original simulator.
+Each machine runs its own `setInterval` (stored in a `Map<machineId, intervalId>`), allowing individual machines to be started/stopped independently. The exported functions `startMachineSimulation(machineId, intervalMs)` and `stopMachineSimulation(machineId)` are called by the MQTT command handler. Same sensor ranges and 10% anomaly probability as the original simulator.
 
-### 1.5 File Structure
+### 1.5 MQTT Command Handler
+
+The OPC UA server connects to Mosquitto and subscribes to `factory/commands/+`. On receiving a `{command: "start"|"stop"}` payload, it calls the per-machine simulation functions and publishes an acknowledgment to `factory/status/{machineId}`.
+
+### 1.6 File Structure
 
 ```
 opcua-server/
-├── package.json              # node-opcua dependency
+├── package.json              # node-opcua, mqtt dependencies
 ├── Dockerfile
 ├── machines.json             # Copy of simulator/machines.json
 └── src/
     ├── index.js              # Server initialization and startup
-    ├── addressSpace.js       # Builds the OPC UA information model
+    ├── addressSpace.js       # Builds the OPC UA information model + per-machine simulation
+    ├── mqttCommandHandler.js # MQTT listener for start/stop commands
     └── sensorSimulation.js   # Sensor value generator (reuses ranges)
 ```
 
-### 1.6 Environment Variables
+### 1.7 Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
@@ -85,6 +90,7 @@ opcua-server/
 | `OPCUA_HOSTNAME` | `opcua-server` | Advertised hostname in endpoint URL |
 | `SIMULATION_INTERVAL_MS` | `2000` | Value update interval |
 | `MACHINES_FILE` | `./machines.json` | Machine configuration path |
+| `MQTT_BROKER_URL` | `mqtt://mosquitto:1883` | MQTT broker for command/control |
 
 ---
 
@@ -285,16 +291,15 @@ New endpoint for ISA-18.2 alarm shelving:
 
 ### 5.1 Tab Navigation
 
-The dashboard now has four tabs:
+The dashboard now has three tabs:
 
 | Tab | Component | Description |
 |---|---|---|
-| Overview | (existing) | Gauges, charts, alerts, rules |
+| Monitor | `TagBrowser` + `MachineMonitor` | Two-column layout: tag browser (left) for machine selection, per-machine charts + start/stop controls (right) |
 | Process View | `ProcessView` | SVG synoptic of factory floor |
 | Alarms | `AlarmManager` | Enhanced alarm list with shelving |
-| Tag Browser | `TagBrowser` | OPC UA address space tree |
 
-The "Alarms" tab shows an active alarm count badge when there are unacknowledged alerts.
+The "Alarms" tab shows an active alarm count badge when there are unacknowledged alerts. The Monitor tab also includes the AlertList and RulesManager below the main content.
 
 ### 5.2 Process View (Synoptic)
 
@@ -330,12 +335,12 @@ Enhanced alarm management following ISA-18.2 concepts:
 
 **File**: `dashboard/src/components/TagBrowser.jsx`
 
-Tree view of the OPC UA address space:
+Tree view of the OPC UA address space with machine selection support:
 
 ```
 IIoTFactory (90 tags)
  ├─ ▶ cluster-A (10 machines)
- │    ├─ ▶ machine-001 (3 sensors)
+ │    ├─ ▶ machine-001 (3 sensors)  ← click to select, highlighted when selected
  │    │    ├─ M001_TEMP   72.45 °C  [Good]    NodeId: ns=1;s=machine-001.temperature
  │    │    ├─ M001_PRESS   5.32 bar  [Good]    LoLo: 0.2 | Lo: 0.5 | Hi: 11 | HiHi: 15
  │    │    └─ M001_VIB     2.10 mm/s [Good]
@@ -345,34 +350,52 @@ IIoTFactory (90 tags)
 ```
 
 - Expandable/collapsible nodes (clusters, machines)
+- Clicking a machine selects it and populates the MachineMonitor panel
+- Selected machine highlighted with `tag-tree__node--selected` class
 - Live values with engineering units
 - Quality badges (color-coded: green=Good, orange=Uncertain, red=Bad)
 - NodeId and alarm limits shown per tag
 - Data fetched from `/api/tags` via `useTags` hook
 
-### 5.5 Updated Hook: `useSensorData`
+### 5.5 Machine Monitor
 
-Added `machineValues` state tracking latest values per-machine (keyed by `machineId` then `sensorType`). This powers both the Process View and Tag Browser with live data.
+**File**: `dashboard/src/components/MachineMonitor.jsx`
 
-### 5.6 New Files
+Per-machine detail panel shown in the right column of the Monitor tab:
+
+- Charts (SensorChart) for the selected machine's temperature, pressure, vibration
+- Start/Stop control buttons sending commands via `POST /api/machines/:id/start|stop` → MQTT
+- Empty state placeholder when no machine is selected
+
+### 5.6 Updated Hook: `useSensorData`
+
+Added `machineValues` state tracking latest values per-machine (keyed by `machineId` then `sensorType`). Added `machineHistory` tracking per-machine time-series for charts. This powers the Monitor tab, Process View, and Tag Browser with live data.
+
+### 5.7 New Files
 
 | File | Purpose |
 |---|---|
 | `dashboard/src/components/ProcessView.jsx` | SVG synoptic factory view |
 | `dashboard/src/components/AlarmManager.jsx` | Alarm list with shelving |
-| `dashboard/src/components/TagBrowser.jsx` | OPC UA address space tree |
+| `dashboard/src/components/TagBrowser.jsx` | OPC UA address space tree with machine selection |
+| `dashboard/src/components/MachineMonitor.jsx` | Per-machine charts + start/stop controls |
 | `dashboard/src/hooks/useTags.js` | Fetches `/api/tags` |
 | `api/src/routes/tags.js` | Tag registry REST endpoint |
+| `api/src/mqttClient.js` | MQTT client singleton for command publishing |
+| `opcua-server/src/mqttCommandHandler.js` | MQTT listener for start/stop commands |
 
-### 5.7 Modified Files
+### 5.8 Modified Files
 
 | File | Change |
 |---|---|
-| `dashboard/src/App.jsx` | Tab navigation (Overview, Process View, Alarms, Tag Browser) |
-| `dashboard/src/App.css` | Styles for tabs, process view, alarm manager, tag browser, quality badges |
-| `dashboard/src/hooks/useSensorData.js` | Added `machineValues` tracking |
-| `api/src/index.js` | Mount `/api/tags` route |
+| `dashboard/src/App.jsx` | 3 tabs (Monitor, Process View, Alarms), two-column Monitor layout |
+| `dashboard/src/App.css` | Styles for monitor layout, machine monitor, tag selection, start/stop buttons |
+| `dashboard/src/hooks/useSensorData.js` | Added `machineValues` + `machineHistory` tracking |
+| `api/src/index.js` | Mount `/api/tags` + `/api/machines` routes |
 | `api/src/routes/alerts.js` | Added `PATCH /api/alerts/:id/shelve` |
+| `api/src/routes/machines.js` | MQTT publish for start/stop (replaced 501 stubs) |
+| `opcua-server/src/addressSpace.js` | Per-machine intervals (replaced single setInterval) |
+| `opcua-server/src/index.js` | Wire MQTT command handler |
 
 ---
 
@@ -382,15 +405,18 @@ Added `machineValues` state tracking latest values per-machine (keyed by `machin
 
 | # | Service | Image / Build | Container | Port | Role |
 |---|---|---|---|---|---|
-| 17 | `opcua-server` | ./opcua-server | iiot-opcua-server | 4840 | OPC UA server |
-| 18 | `opcua-gateway` | ./opcua-gateway | iiot-opcua-gateway | 3004 | OPC UA → Kafka gateway |
-| 19 | `opcua-gateway-dapr` | daprio/daprd:1.16.9 | iiot-opcua-gateway-dapr | 3500 | Dapr sidecar |
+| 17 | `mosquitto` | eclipse-mosquitto:2 | iiot-mosquitto | 1883 | MQTT broker (machine commands) |
+| 18 | `opcua-server` | ./opcua-server | iiot-opcua-server | 4840 | OPC UA server |
+| 19 | `opcua-gateway` | ./opcua-gateway | iiot-opcua-gateway | 3004 | OPC UA → Kafka gateway |
+| 20 | `opcua-gateway-dapr` | daprio/daprd:1.16.9 | iiot-opcua-gateway-dapr | 3500 | Dapr sidecar |
 
 ### 6.2 Startup Dependencies
 
 ```mermaid
 graph LR
-    OPCUA_SRV["opcua-server"] -->|started| OPCUA_GW["opcua-gateway"]
+    MQTT["mosquitto"] -->|started| OPCUA_SRV["opcua-server"]
+    MQTT -->|started| API["api"]
+    OPCUA_SRV -->|started| OPCUA_GW["opcua-gateway"]
     KFK["kafka"] -->|healthy| OPCUA_GW
     OPCUA_GW --> OPCUA_GW_DAPR["opcua-gateway-dapr"]
 ```
@@ -420,6 +446,8 @@ Key concepts this feature teaches, mapped to where you learn them:
 | SCADA Alarm Management (ISA-18.2) | AlarmManager with states + shelving |
 | Historical Trending | Already exists (InfluxDB + Recharts) |
 | Gateway pattern (OT → IT) | OPC UA Gateway → Kafka |
+| MQTT Command/Control | `mqttCommandHandler.js`, API machine routes |
+| Per-machine Simulation Control | `addressSpace.js` per-machine intervals |
 
 ---
 
@@ -451,9 +479,11 @@ Key concepts this feature teaches, mapped to where you learn them:
 | `dashboard/src/components/ProcessView.jsx` | **New** |
 | `dashboard/src/components/AlarmManager.jsx` | **New** |
 | `dashboard/src/components/TagBrowser.jsx` | **New** |
-| `api/src/routes/machines.js` | **Edit** — removed MQTT dependency |
-| `docker-compose.yaml` | **Edit** — removed mosquitto/bridge/bridge-dapr, added 3 OPC UA services |
-| `dapr/components/mqtt-binding.yaml` | **Removed** — MQTT binding no longer needed |
+| `api/src/routes/machines.js` | **Edit** — MQTT publish for start/stop commands |
+| `api/src/mqttClient.js` | **New** — MQTT client singleton |
+| `opcua-server/src/mqttCommandHandler.js` | **New** — MQTT command listener |
+| `dashboard/src/components/MachineMonitor.jsx` | **New** — per-machine charts + start/stop |
+| `docker-compose.yaml` | **Edit** — added mosquitto service, MQTT_BROKER_URL env vars |
 
 ---
 
@@ -471,7 +501,7 @@ Wait for all containers to be healthy:
 docker compose ps
 ```
 
-> All services should show `Up` or `Exited (0)` (for init containers). Expect **16 services** total.
+> All services should show `Up` or `Exited (0)` (for init containers). Expect **17 services** total (includes mosquitto).
 
 ### Step 2: Verify OPC UA Server is running
 
@@ -488,6 +518,8 @@ OPC UA Server started on opc.tcp://opcua-server:4840/UA/IIoTServer
   Machines: 30
   Clusters: 3
 Sensor simulation started (interval: 2000ms)
+MQTT connected to mqtt://mosquitto:1883
+Subscribed to factory/commands/+
 --- OPC UA Server running, press Ctrl+C to stop ---
 ```
 
@@ -638,31 +670,21 @@ Open http://localhost:5173 in a browser.
 6. Click **"Shelve 30m"** on an active alarm → it shows "SHELVED" badge and becomes dimmed
 7. Alarms with OPC UA data show `nodeId` and `source` fields
 
-### Step 12: Dashboard — Tag Browser
+### Step 12: Dashboard — Monitor Tab
 
-1. Click the **"Tag Browser"** tab
-2. Verify the tree shows `IIoTFactory (90 tags)` as root
-3. Expand `cluster-A` → shows 10 machines
-4. Expand `machine-001` → shows 3 sensor tags
-5. Each tag shows: tag name (e.g., `M001_TEMP`), live value, engineering unit, quality badge
-6. Quality badges are color-coded: green (Good), orange (Uncertain), red (Bad)
-7. Metadata row shows NodeId and alarm limits (LoLo/Lo/Hi/HiHi)
+1. Open http://localhost:5173 — the **"Monitor"** tab is selected by default
+2. The left column shows the **Tag Browser** tree (IIoTFactory > clusters > machines > sensors)
+3. The right column shows an empty state placeholder ("Select a machine...")
+4. Click a machine (e.g., `machine-001`) in the tag browser → the right column populates with charts for that machine
+5. Charts show per-machine time-series for temperature, pressure, vibration
+6. Click **Start**/**Stop** buttons → verify via `docker logs iiot-opcua-server` that the machine simulation starts/stops
+7. A stopped machine's sensor values stop updating in the dashboard
+8. AlertList and RulesManager are visible below the two-column layout
 
 ### Step 13: Dashboard — Tab Badge
 
-1. Switch to the **"Overview"** tab
-2. Wait for some alerts to come in
-3. Check the **"Alarms"** tab button shows a red badge with the count of active (unacknowledged) alerts
-
-### Step 14: Verify backward compatibility
-
-The existing Overview tab should work exactly as before:
-
-1. Click **"Overview"** tab
-2. Gauges update in real-time
-3. Charts show history
-4. Alerts list works
-5. Rules manager works
+1. Wait for some alerts to come in
+2. Check the **"Alarms"** tab button shows a red badge with the count of active (unacknowledged) alerts
 
 ### Troubleshooting
 
