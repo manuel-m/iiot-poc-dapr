@@ -141,6 +141,8 @@ services:
         condition: service_started
       mongodb:
         condition: service_healthy
+      mosquitto:
+        condition: service_started
     environment:
       PORT: "3002"
       INFLUX_URL: "http://influxdb:8086"
@@ -148,6 +150,7 @@ services:
       INFLUX_ORG: "iiot-poc"
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
+      MQTT_BROKER_URL: "mqtt://mosquitto:1883"
     restart: unless-stopped
 
   api-dapr:
@@ -226,15 +229,29 @@ services:
       - rule-engine
     restart: unless-stopped
 
+  # --- Mosquitto (MQTT broker for machine commands) ---
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: iiot-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto-data:/mosquitto/data
+    restart: unless-stopped
+
   # --- OPC UA Server ---
   opcua-server:
     build: ./opcua-server
     container_name: iiot-opcua-server
     ports:
       - "4840:4840"
+    depends_on:
+      - mosquitto
     environment:
       OPCUA_PORT: "4840"
       SIMULATION_INTERVAL_MS: "2000"
+      MQTT_BROKER_URL: "mqtt://mosquitto:1883"
     restart: unless-stopped
 
   # --- OPC UA Gateway (OPC UA → Kafka via Dapr) ---
@@ -275,3 +292,4 @@ volumes:
   influxdb-data:
   kafka-data:
   mongodb-data:
+  mosquitto-data:

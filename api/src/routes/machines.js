@@ -1,5 +1,6 @@
 const fs = require("fs");
 const { Router } = require("express");
+const { getMqttClient } = require("../mqttClient");
 
 const router = Router();
 
@@ -47,14 +48,36 @@ router.get("/clusters", (req, res) => {
   }
 });
 
-// POST /api/machines/:machineId/start — Not available (OPC UA server manages simulation)
+// POST /api/machines/:machineId/start — Send start command via MQTT
 router.post("/:machineId/start", (req, res) => {
-  res.status(501).json({ error: "Machine control not available — OPC UA server manages all simulation" });
+  const { machineId } = req.params;
+  const client = getMqttClient();
+  const topic = `factory/commands/${machineId}`;
+  const payload = JSON.stringify({ command: "start" });
+
+  client.publish(topic, payload, (err) => {
+    if (err) {
+      console.error(`MQTT publish error (start ${machineId}):`, err);
+      return res.status(500).json({ error: "Failed to send start command" });
+    }
+    res.json({ status: "ok", machineId, command: "start" });
+  });
 });
 
-// POST /api/machines/:machineId/stop — Not available (OPC UA server manages simulation)
+// POST /api/machines/:machineId/stop — Send stop command via MQTT
 router.post("/:machineId/stop", (req, res) => {
-  res.status(501).json({ error: "Machine control not available — OPC UA server manages all simulation" });
+  const { machineId } = req.params;
+  const client = getMqttClient();
+  const topic = `factory/commands/${machineId}`;
+  const payload = JSON.stringify({ command: "stop" });
+
+  client.publish(topic, payload, (err) => {
+    if (err) {
+      console.error(`MQTT publish error (stop ${machineId}):`, err);
+      return res.status(500).json({ error: "Failed to send stop command" });
+    }
+    res.json({ status: "ok", machineId, command: "stop" });
+  });
 });
 
 module.exports = { router };

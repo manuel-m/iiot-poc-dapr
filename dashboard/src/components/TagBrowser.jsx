@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTags } from "../hooks/useTags";
 
-export function TagBrowser({ machineValues }) {
+export function TagBrowser({ machineValues, onSelectMachine, selectedMachineId }) {
   const { tags, loading } = useTags();
   const [expandedClusters, setExpandedClusters] = useState(new Set());
   const [expandedMachines, setExpandedMachines] = useState(new Set());
@@ -35,6 +35,9 @@ export function TagBrowser({ machineValues }) {
       next.has(machineId) ? next.delete(machineId) : next.add(machineId);
       return next;
     });
+    if (onSelectMachine) {
+      onSelectMachine(machineId);
+    }
   };
 
   function getQualityBadgeClass(quality) {
@@ -86,7 +89,7 @@ export function TagBrowser({ machineValues }) {
                 return (
                   <div key={machineId} className="tag-tree__machine">
                     <div
-                      className="tag-tree__node tag-tree__node--machine"
+                      className={`tag-tree__node tag-tree__node--machine${selectedMachineId === machineId ? " tag-tree__node--selected" : ""}`}
                       onClick={() => toggleMachine(machineId)}
                     >
                       <span className="tag-tree__arrow">{isMachineOpen ? "\u25BC" : "\u25B6"}</span>

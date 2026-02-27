@@ -12,6 +12,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.28.1",
   "dependencies": {
+    "mqtt": "^5.10.4",
     "node-opcua": "^2.133.0"
   }
 }

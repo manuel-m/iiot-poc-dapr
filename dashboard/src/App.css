@@ -650,6 +650,103 @@
 .tag-quality--bad { background: #7f1d1d; color: #ef4444; }
 .tag-quality--unknown { background: #334155; color: #94a3b8; }
 
+/* --- Monitor Layout (two-column) --- */
+.monitor-layout {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.monitor-layout__sidebar {
+  min-width: 0;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.monitor-layout__main {
+  min-width: 0;
+}
+
+/* --- Machine Monitor --- */
+.machine-monitor {
+  background: #1e293b;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.machine-monitor--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  color: #64748b;
+  font-size: 1rem;
+}
+
+.machine-monitor__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.machine-monitor__header h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 1.1rem;
+}
+
+.machine-monitor__controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.machine-monitor__btn {
+  border: none;
+  padding: 0.4rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.machine-monitor__btn--start {
+  background: #166534;
+}
+
+.machine-monitor__btn--start:hover {
+  background: #15803d;
+}
+
+.machine-monitor__btn--stop {
+  background: #991b1b;
+}
+
+.machine-monitor__btn--stop:hover {
+  background: #b91c1c;
+}
+
+.machine-monitor__gauges {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.machine-monitor__charts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+/* --- Tag tree selection highlight --- */
+.tag-tree__node--selected {
+  background: #1e3a5f;
+  border-left: 3px solid #3b82f6;
+}
+
 /* --- Animations --- */
 @keyframes pulse {
   0%, 100% { opacity: 1; }

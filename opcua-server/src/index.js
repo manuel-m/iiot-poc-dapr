@@ -2,6 +2,7 @@ const { OPCUAServer, ServerState } = require("node-opcua");
 const fs = require("fs");
 const path = require("path");
 const { buildAddressSpace, startSimulation } = require("./addressSpace");
+const { initMqttCommandHandler } = require("./mqttCommandHandler");
 
 const PORT = parseInt(process.env.OPCUA_PORT || "4840", 10);
 const HOSTNAME = process.env.OPCUA_HOSTNAME || "opcua-server";
@@ -39,6 +40,9 @@ async function main() {
 
   // Start simulating sensor values
   startSimulation(machinesConfig, SIMULATION_INTERVAL);
+
+  // Connect to MQTT broker for machine start/stop commands
+  initMqttCommandHandler();
 
   console.log("--- OPC UA Server running, press Ctrl+C to stop ---");
 

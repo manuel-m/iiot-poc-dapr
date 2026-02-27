@@ -6,6 +6,7 @@ const sensorsRouter = require("./routes/sensors");
 const { router: alertsRouter, initMongo } = require("./routes/alerts");
 const { router: rulesRouter, initRules } = require("./routes/rules");
 const tagsRouter = require("./routes/tags");
+const { router: machinesRouter } = require("./routes/machines");
 const { setupWebSocket } = require("./ws/handler");
 
 const PORT = process.env.PORT || 3002;
@@ -27,6 +28,7 @@ async function start() {
   app.use("/api/alerts", alertsRouter);
   app.use("/api/rules", rulesRouter);
   app.use("/api/tags", tagsRouter);
+  app.use("/api/machines", machinesRouter);
 
   // Initialize MongoDB
   const db = await initMongo();

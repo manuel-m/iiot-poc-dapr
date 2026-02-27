@@ -17,6 +17,9 @@ export function useSensorData() {
   // Per-machine latest values: { "machine-001": { temperature: {...}, pressure: {...} } }
   const [machineValues, setMachineValues] = useState({});
 
+  // Per-machine time-series: { "machine-001": { temperature: [{value, time}...], ... } }
+  const [machineHistory, setMachineHistory] = useState({});
+
   // Load initial alerts from REST API
   const fetchAlerts = useCallback(async () => {
     try {
@@ -56,6 +59,23 @@ export function useSensorData() {
         }));
       }
 
+      // Append to per-machine history
+      if (data.machineId) {
+        setMachineHistory((prev) => {
+          const machineData = prev[data.machineId] || {};
+          const typeHistory = machineData[data.type] || [];
+          const newPoint = {
+            value: data.value,
+            time: new Date(data.timestamp).toLocaleTimeString("en-US"),
+          };
+          const updated = [...typeHistory, newPoint].slice(-MAX_HISTORY_POINTS);
+          return {
+            ...prev,
+            [data.machineId]: { ...machineData, [data.type]: updated },
+          };
+        });
+      }
+
       // Append to history
       setHistory((prev) => {
         const typeHistory = prev[data.type] || [];
@@ -87,5 +107,5 @@ export function useSensorData() {
     }
   }, []);
 
-  return { isConnected, latestValues, history, alerts, acknowledgeAlert, machineValues };
+  return { isConnected, latestValues, history, alerts, acknowledgeAlert, machineValues, machineHistory };
 }
