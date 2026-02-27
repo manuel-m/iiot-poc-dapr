@@ -1,16 +1,4 @@
 services:
-  # --- MQTT Broker ---
-  mosquitto:
-    image: eclipse-mosquitto:2
-    container_name: iiot-mosquitto
-    ports:
-      - "1883:1883"
-    volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
-      - mosquitto-data:/mosquitto/data
-      - mosquitto-log:/mosquitto/log
-    restart: unless-stopped
-
   # --- Kafka (KRaft mode, no Zookeeper) ---
   kafka:
     image: apache/kafka:3.7.0
@@ -101,38 +89,6 @@ services:
       done
       '
     restart: "no"
-
-  # Application service
-  bridge:
-    build: ./bridge
-    container_name: iiot-bridge
-    depends_on:
-      mosquitto:
-        condition: service_started
-      kafka:
-        condition: service_healthy
-    environment:
-      APP_PORT: "3000"
-    restart: unless-stopped
-
-  # Dapr sidecar for the bridge
-  bridge-dapr:
-    image: daprio/daprd:1.16.9
-    container_name: iiot-bridge-dapr
-    command:
-      [
-        "./daprd",
-        "--app-id", "bridge",
-        "--app-port", "3000",
-        "--dapr-http-port", "3500",
-        "--resources-path", "/components",
-      ]
-    volumes:
-      - ./dapr/components:/components
-    network_mode: "service:bridge"
-    depends_on:
-      - bridge
-    restart: unless-stopped
 
   # Consumer service
   consumer:
@@ -270,9 +226,52 @@ services:
       - rule-engine
     restart: unless-stopped
 
+  # --- OPC UA Server ---
+  opcua-server:
+    build: ./opcua-server
+    container_name: iiot-opcua-server
+    ports:
+      - "4840:4840"
+    environment:
+      OPCUA_PORT: "4840"
+      SIMULATION_INTERVAL_MS: "2000"
+    restart: unless-stopped
+
+  # --- OPC UA Gateway (OPC UA → Kafka via Dapr) ---
+  opcua-gateway:
+    build: ./opcua-gateway
+    container_name: iiot-opcua-gateway
+    depends_on:
+      opcua-server:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    environment:
+      APP_PORT: "3004"
+      OPCUA_ENDPOINT: "opc.tcp://opcua-server:4840/UA/IIoTServer"
+      PUBLISHING_INTERVAL_MS: "1000"
+      SAMPLING_INTERVAL_MS: "1000"
+    restart: unless-stopped
+
+  opcua-gateway-dapr:
+    image: daprio/daprd:1.16.9
+    container_name: iiot-opcua-gateway-dapr
+    command:
+      [
+        "./daprd",
+        "--app-id", "opcua-gateway",
+        "--app-port", "3004",
+        "--dapr-http-port", "3500",
+        "--resources-path", "/components",
+      ]
+    volumes:
+      - ./dapr/components:/components
+    network_mode: "service:opcua-gateway"
+    depends_on:
+      - opcua-gateway
+    restart: unless-stopped
+
 volumes:
-  mosquitto-data:
-  mosquitto-log:
   influxdb-data:
   kafka-data:
   mongodb-data:

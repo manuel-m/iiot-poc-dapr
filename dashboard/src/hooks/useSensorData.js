@@ -14,6 +14,9 @@ export function useSensorData() {
   });
   const [alerts, setAlerts] = useState([]);
 
+  // Per-machine latest values: { "machine-001": { temperature: {...}, pressure: {...} } }
+  const [machineValues, setMachineValues] = useState({});
+
   // Load initial alerts from REST API
   const fetchAlerts = useCallback(async () => {
     try {
@@ -36,11 +39,22 @@ export function useSensorData() {
     const { event, data } = lastMessage;
 
     if (event === "sensor:data") {
-      // Update latest value
+      // Update latest value (by type — existing behavior)
       setLatestValues((prev) => ({
         ...prev,
         [data.type]: data,
       }));
+
+      // Update per-machine latest values (for ProcessView / TagBrowser)
+      if (data.machineId) {
+        setMachineValues((prev) => ({
+          ...prev,
+          [data.machineId]: {
+            ...(prev[data.machineId] || {}),
+            [data.type]: data,
+          },
+        }));
+      }
 
       // Append to history
       setHistory((prev) => {
@@ -73,5 +87,5 @@ export function useSensorData() {
     }
   }, []);
 
-  return { isConnected, latestValues, history, alerts, acknowledgeAlert };
+  return { isConnected, latestValues, history, alerts, acknowledgeAlert, machineValues };
 }

@@ -37,6 +37,9 @@ function evaluate(reading, rules) {
         timestamp: new Date(reading.timestamp),
         createdAt: new Date(),
         acknowledged: false,
+        nodeId: reading.nodeId || null,
+        qualityCode: reading.qualityCode || "Good",
+        source: reading.source || "opcua",
       });
     }
   }

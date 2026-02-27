@@ -32,9 +32,12 @@ function writeToInflux(data) {
     .tag("factory", data.factoryId)
     .tag("sensor_type", data.type)
     .tag("sensor_id", data.sensorId)
+    .tag("node_id", data.nodeId || "")
+    .tag("quality_code", data.qualityCode || "Good")
+    .tag("source", data.source || "opcua")
     .floatField("value", data.value)
     .booleanField("is_anomaly", data.isAnomaly)
-    .timestamp(new Date(data.timestamp));
+    .timestamp(new Date(data.sourceTimestamp || data.timestamp));
 
   writeApi.writePoint(point);
   stats.influxWrites++;

@@ -37,6 +37,8 @@ function generateReading(sensor, machineId, clusterId) {
     ? randomInRange(sensor.anomalyMin, sensor.anomalyMax)
     : randomInRange(sensor.min, sensor.max);
 
+  const now = new Date().toISOString();
+
   return {
     sensorId: `${machineId}-${sensor.type}-01`,
     machineId,
@@ -45,8 +47,13 @@ function generateReading(sensor, machineId, clusterId) {
     type: sensor.type,
     value,
     unit: sensor.unit,
-    timestamp: new Date().toISOString(),
+    timestamp: now,
     isAnomaly,
+    nodeId: `ns=1;s=${machineId}.${sensor.type}`,
+    qualityCode: isAnomaly ? "Uncertain" : "Good",
+    sourceTimestamp: now,
+    serverTimestamp: now,
+    source: "opcua",
   };
 }
 

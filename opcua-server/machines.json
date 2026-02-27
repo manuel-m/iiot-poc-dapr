@@ -1,0 +1,39 @@
+{
+  "clusters": [
+    { "clusterId": "cluster-A", "name": "Assembly Line A" },
+    { "clusterId": "cluster-B", "name": "Assembly Line B" },
+    { "clusterId": "cluster-C", "name": "Paint Shop" }
+  ],
+  "machines": [
+    { "machineId": "machine-001", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-002", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-003", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-004", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-005", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-006", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-007", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-008", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-009", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-010", "clusterId": "cluster-A", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-011", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-012", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-013", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-014", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-015", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-016", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-017", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-018", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-019", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-020", "clusterId": "cluster-B", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-021", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-022", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-023", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-024", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-025", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-026", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-027", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-028", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-029", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true },
+    { "machineId": "machine-030", "clusterId": "cluster-C", "sensorTypes": ["temperature", "pressure", "vibration"], "intervalMs": 2000, "enabled": true }
+  ]
+}

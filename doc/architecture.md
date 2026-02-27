@@ -3,14 +3,15 @@
 ## Overview
 
 IIoT (Industrial IoT) proof-of-concept: an event-driven sensor data pipeline.
-A simulator publishes synthetic sensor readings over MQTT. A Dapr-mediated bridge relays them to Kafka, where three independent consumers fan out the data to time-series storage, a rule engine, and a real-time WebSocket API serving a React dashboard.
+An OPC UA server exposes a structured information model of a simulated factory (30 machines across 3 clusters). An OPC UA Gateway subscribes to the server via MonitoredItems and publishes sensor data to Kafka. Three independent consumers fan out the data to time-series storage, a rule engine, and a real-time WebSocket API serving a React dashboard with SCADA-inspired views.
 
 ### Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Messaging | Mosquitto (MQTT), Apache Kafka (KRaft) |
-| Abstraction | Dapr sidecars (pub/sub + input binding) |
+| OPC UA | node-opcua (server), node-opcua-client (gateway) |
+| Messaging | Apache Kafka (KRaft) |
+| Abstraction | Dapr sidecars (pub/sub) |
 | Storage | InfluxDB (time-series), MongoDB (alerts + rules) |
 | Application | Node.js, Express.js |
 | Frontend | React, Vite, Recharts, Nginx |
@@ -23,28 +24,29 @@ A simulator publishes synthetic sensor readings over MQTT. A Dapr-mediated bridg
 ```mermaid
 graph TB
     subgraph External
-        SIM["Simulator<br/>(MQTT client)"]
         BROWSER["Browser<br/>:5173"]
     end
 
     subgraph Infrastructure
-        MQTT["Mosquitto<br/>:1883"]
         KAFKA["Kafka (KRaft)<br/>:9092"]
         INFLUX["InfluxDB<br/>:8086"]
         MONGO["MongoDB<br/>:27017"]
     end
 
+    subgraph OPC UA
+        OPCUA_SRV["OPC UA Server<br/>:4840"]
+        OPCUA_GW["OPC UA Gateway<br/>:3004"]
+    end
+
     subgraph Application Services
-        BRIDGE["Bridge<br/>:3000"]
         CONSUMER["Consumer<br/>:3001"]
         API["API<br/>:3002"]
         RULE["Rule Engine<br/>:3003"]
         DASH["Dashboard<br/>(Nginx :80)"]
     end
 
-    SIM -->|MQTT publish| MQTT
-    MQTT -->|Dapr binding| BRIDGE
-    BRIDGE -->|Dapr pub/sub| KAFKA
+    OPCUA_SRV -->|MonitoredItems| OPCUA_GW
+    OPCUA_GW -->|Dapr pub/sub| KAFKA
     KAFKA -->|subscribe| CONSUMER
     KAFKA -->|subscribe| RULE
     KAFKA -->|subscribe| API
@@ -65,9 +67,8 @@ End-to-end trace of a single sensor reading from generation to dashboard display
 
 ```mermaid
 sequenceDiagram
-    participant SIM as Simulator
-    participant MQTT as Mosquitto
-    participant BD as Bridge + Dapr
+    participant OPCUA as OPC UA Server
+    participant GW as OPC UA Gateway
     participant KFK as Kafka
     participant CON as Consumer
     participant IDB as InfluxDB
@@ -77,13 +78,12 @@ sequenceDiagram
     participant WS as WebSocket
     participant UI as Dashboard
 
-    SIM->>MQTT: publish sensors/factory-1/temperature
-    MQTT->>BD: Dapr MQTT input binding
-    BD->>KFK: Dapr pub/sub → sensor-data topic
+    OPCUA-->>GW: MonitoredItem DataValue change
+    GW->>KFK: Dapr pub/sub → sensor-data topic
 
     par Fan-out from Kafka
         KFK->>CON: sensor-data message
-        CON->>IDB: write Point(sensor_reading)
+        CON->>IDB: write Point (+ node_id, quality_code, source tags)
     and
         KFK->>RE: sensor-data message
         RE->>RE: evaluate rules
@@ -94,7 +94,7 @@ sequenceDiagram
     end
 
     opt Rule triggered
-        RE->>MDB: insert alert document
+        RE->>MDB: insert alert (+ nodeId, qualityCode, source)
         RE->>KFK: publish → alerts topic
         KFK->>API: alerts message
         API->>WS: broadcast sensor:alert
@@ -131,16 +131,12 @@ Derived from `docker-compose.yaml` `depends_on` conditions.
 
 ```mermaid
 graph LR
-    MQTT["mosquitto"]
     KFK["kafka"]
     IDB["influxdb"]
     MDB["mongodb"]
 
     MDB -->|started| MONGO_INIT["mongo-init<br/>(one-shot)"]
     KFK -->|healthy| KFK_INIT["kafka-init<br/>(one-shot)"]
-
-    MQTT -->|started| BRIDGE["bridge"]
-    KFK -->|healthy| BRIDGE
 
     KFK -->|healthy| CONSUMER["consumer"]
     IDB -->|started| CONSUMER
@@ -154,45 +150,44 @@ graph LR
     KFK -->|healthy| RULE
     MDB -->|healthy| RULE
 
+    OPCUA_SRV["opcua-server"] -->|started| OPCUA_GW["opcua-gateway"]
+    KFK -->|healthy| OPCUA_GW
+
     API --> DASH["dashboard"]
 
-    BRIDGE --> BD["bridge-dapr"]
     CONSUMER --> CD["consumer-dapr"]
     API --> AD["api-dapr"]
     RULE --> RD["rule-engine-dapr"]
+    OPCUA_GW --> OPCUA_GWD["opcua-gateway-dapr"]
 ```
 
 ---
 
 ## Dapr Sidecar Pattern
 
-Every application service runs alongside a Dapr sidecar container that shares its network namespace (`network_mode: "service:<app>"`). The app communicates with Dapr on `localhost:3500`; Dapr handles the underlying infrastructure protocol (MQTT, Kafka).
+Every application service runs alongside a Dapr sidecar container that shares its network namespace (`network_mode: "service:<app>"`). The app communicates with Dapr on `localhost:3500`; Dapr handles the underlying infrastructure protocol (Kafka).
 
 ```mermaid
 graph LR
     subgraph Shared Network Namespace
-        APP["App Container<br/>(:3000-3003)"]
+        APP["App Container<br/>(:3001-3004)"]
         DAPR["Dapr Sidecar<br/>(:3500)"]
     end
 
     APP <-->|localhost| DAPR
-    DAPR <-->|tcp| INFRA["Kafka / MQTT"]
+    DAPR <-->|tcp| INFRA["Kafka"]
 ```
 
 ### Sidecar Configuration
 
 | App ID | App Port | Dapr Components Used |
 |---|---|---|
-| `bridge` | 3000 | `mqtt-sensor-binding` (input binding), `sensor-pubsub` (publish) |
 | `consumer` | 3001 | `sensor-pubsub` (subscribe: sensor-data) |
 | `api` | 3002 | `sensor-pubsub` (subscribe: sensor-data, alerts) |
 | `rule-engine` | 3003 | `sensor-pubsub` (subscribe: sensor-data, publish: alerts) |
+| `opcua-gateway` | 3004 | `sensor-pubsub` (publish: sensor-data) |
 
 ### Dapr Components
-
-**mqtt-sensor-binding** (`bindings.mqtt3`) — scoped to `bridge` only:
-- Broker: `tcp://mosquitto:1883`
-- Topic: `sensors/#`
 
 **sensor-pubsub** (`pubsub.kafka`) — available to all sidecars:
 - Broker: `kafka:9092`
@@ -204,7 +199,7 @@ graph LR
 
 ```mermaid
 graph LR
-    BRIDGE["Bridge"] -->|produce| SD["sensor-data"]
+    OPCUA_GW["OPC UA Gateway"] -->|produce| SD["sensor-data"]
     SD -->|consume| CONSUMER["Consumer"]
     SD -->|consume| RULE["Rule Engine"]
     SD -->|consume| API["API"]
@@ -215,7 +210,7 @@ graph LR
 
 | Topic | Partitions | Producers | Consumers |
 |---|---|---|---|
-| `sensor-data` | 1 | bridge | consumer, rule-engine, api |
+| `sensor-data` | 1 | opcua-gateway | consumer, rule-engine, api |
 | `alerts` | 1 | rule-engine | api |
 
 ---
@@ -228,9 +223,12 @@ graph LR
 |---|---|---|
 | **Bucket** | | `sensors` |
 | **Measurement** | | `sensor_reading` |
-| Tag: `factory` | string | Factory identifier (e.g. `factory-1`) |
+| Tag: `factory` | string | Cluster identifier (e.g. `cluster-A`) |
 | Tag: `sensor_type` | string | `temperature`, `pressure`, `vibration` |
-| Tag: `sensor_id` | string | e.g. `factory-1-temperature-01` |
+| Tag: `sensor_id` | string | e.g. `machine-001-temperature-01` |
+| Tag: `node_id` | string | OPC UA NodeId (e.g. `ns=1;s=machine-001.temperature`) |
+| Tag: `quality_code` | string | `Good`, `Uncertain`, `Bad` |
+| Tag: `source` | string | `opcua` |
 | Field: `value` | float | Sensor reading value |
 | Field: `is_anomaly` | boolean | Whether reading was anomalous |
 
@@ -247,8 +245,8 @@ graph LR
   "severity": "critical",
   "message": "Temperature exceeds {threshold} {unit}",
   "enabled": true,
-  "createdAt": "2026-02-25T...",
-  "updatedAt": "2026-02-25T..."
+  "createdAt": "2026-02-27T...",
+  "updatedAt": "2026-02-27T..."
 }
 ```
 
@@ -259,17 +257,22 @@ Operators: `gt`, `gte`, `lt`, `lte`, `eq`
 ```json
 {
   "ruleId": "rule-temp-high",
-  "sensorId": "factory-1-temperature-01",
-  "factoryId": "factory-1",
+  "sensorId": "machine-001-temperature-01",
+  "factoryId": "cluster-A",
   "type": "temperature",
   "value": 95.5,
   "unit": "°C",
   "threshold": 85,
   "severity": "critical",
   "message": "Temperature exceeds 85 °C",
-  "timestamp": "2026-02-25T...",
-  "createdAt": "2026-02-25T...",
-  "acknowledged": false
+  "nodeId": "ns=1;s=machine-001.temperature",
+  "qualityCode": "Good",
+  "source": "opcua",
+  "timestamp": "2026-02-27T...",
+  "createdAt": "2026-02-27T...",
+  "acknowledged": false,
+  "shelved": false,
+  "shelvedUntil": null
 }
 ```
 
@@ -281,24 +284,24 @@ Indexes: `timestamp` (desc), compound `severity` + `acknowledged`.
 
 | # | Service | Image / Build | Container | Port | Role |
 |---|---|---|---|---|---|
-| 1 | `mosquitto` | eclipse-mosquitto:2 | iiot-mosquitto | 1883 | MQTT broker |
-| 2 | `kafka` | apache/kafka:3.7.0 | iiot-kafka | 9092 | Event bus (KRaft) |
-| 3 | `influxdb` | influxdb:2 | iiot-influxdb | 8086 | Time-series DB |
-| 4 | `mongodb` | mongo:7 | iiot-mongodb | 27017 | Document DB (replica set) |
-| 5 | `mongo-init` | mongo:7 | iiot-mongo-init | — | Init rs0 (one-shot) |
-| 6 | `kafka-init` | apache/kafka:3.7.0 | iiot-kafka-init | — | Create topics (one-shot) |
-| 7 | `bridge` | ./bridge | iiot-bridge | 3000 | MQTT → Kafka relay |
-| 8 | `bridge-dapr` | daprio/daprd:1.16.9 | iiot-bridge-dapr | 3500 | Dapr sidecar |
+| 1 | `kafka` | apache/kafka:3.7.0 | iiot-kafka | 9092 | Event bus (KRaft) |
+| 2 | `influxdb` | influxdb:2 | iiot-influxdb | 8086 | Time-series DB |
+| 3 | `mongodb` | mongo:7 | iiot-mongodb | 27017 | Document DB (replica set) |
+| 4 | `mongo-init` | mongo:7 | iiot-mongo-init | — | Init rs0 (one-shot) |
+| 5 | `kafka-init` | apache/kafka:3.7.0 | iiot-kafka-init | — | Create topics (one-shot) |
+| 6 | `opcua-server` | ./opcua-server | iiot-opcua-server | 4840 | OPC UA server + simulation |
+| 7 | `opcua-gateway` | ./opcua-gateway | iiot-opcua-gateway | 3004 | OPC UA → Kafka gateway |
+| 8 | `opcua-gateway-dapr` | daprio/daprd:1.16.9 | iiot-opcua-gateway-dapr | 3500 | Dapr sidecar |
 | 9 | `consumer` | ./consumer | iiot-consumer | 3001 | Kafka → InfluxDB writer |
 | 10 | `consumer-dapr` | daprio/daprd:1.16.9 | iiot-consumer-dapr | 3500 | Dapr sidecar |
 | 11 | `api` | ./api | iiot-api | 3002 | REST + WebSocket server |
 | 12 | `api-dapr` | daprio/daprd:1.16.9 | iiot-api-dapr | 3500 | Dapr sidecar |
-| 13 | `dashboard` | ./dashboard | iiot-dashboard | 5173→80 | React UI (Nginx) |
+| 13 | `dashboard` | ./dashboard | iiot-dashboard | 5173→80 | React UI (SCADA views, Nginx) |
 | 14 | `rule-engine-seed` | ./rule-engine | iiot-rule-engine-seed | — | Seed default rules (one-shot) |
 | 15 | `rule-engine` | ./rule-engine | iiot-rule-engine | 3003 | Alert rule evaluator |
 | 16 | `rule-engine-dapr` | daprio/daprd:1.16.9 | iiot-rule-engine-dapr | 3500 | Dapr sidecar |
 
-Named volumes: `mosquitto-data`, `mosquitto-log`, `influxdb-data`, `kafka-data`, `mongodb-data`.
+Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`.
 
 ---
 
@@ -306,18 +309,21 @@ Named volumes: `mosquitto-data`, `mosquitto-log`, `influxdb-data`, `kafka-data`,
 
 | Variable | Default | Services |
 |---|---|---|
-| `MQTT_BROKER` | `mqtt://localhost:1883` | simulator |
-| `FACTORY_ID` | `factory-1` | simulator |
-| `INTERVAL_MS` | `2000` | simulator |
-| `APP_PORT` | `3000` / `3001` / `3003` | bridge, consumer, rule-engine |
+| `APP_PORT` | `3001` / `3003` / `3004` | consumer, rule-engine, opcua-gateway |
 | `PORT` | `3002` | api |
-| `DAPR_HTTP_PORT` | `3500` | bridge, rule-engine |
+| `DAPR_HTTP_PORT` | `3500` | rule-engine, opcua-gateway |
 | `INFLUX_URL` | `http://influxdb:8086` | consumer, api |
 | `INFLUX_TOKEN` | `my-super-secret-token` | consumer, api |
 | `INFLUX_ORG` | `iiot-poc` | consumer, api |
 | `INFLUX_BUCKET` | `sensors` | consumer, api |
 | `MONGO_URL` | `mongodb://mongodb:27017` | api, rule-engine, rule-engine-seed |
 | `MONGO_DB` | `iiot-alerts` | api, rule-engine, rule-engine-seed |
+| `OPCUA_PORT` | `4840` | opcua-server |
+| `OPCUA_HOSTNAME` | `opcua-server` | opcua-server |
+| `OPCUA_ENDPOINT` | `opc.tcp://opcua-server:4840/UA/IIoTServer` | opcua-gateway |
+| `SIMULATION_INTERVAL_MS` | `2000` | opcua-server |
+| `PUBLISHING_INTERVAL_MS` | `1000` | opcua-gateway |
+| `SAMPLING_INTERVAL_MS` | `1000` | opcua-gateway |
 
 ---
 
@@ -328,3 +334,9 @@ Named volumes: `mosquitto-data`, `mosquitto-log`, `influxdb-data`, `kafka-data`,
 **MongoDB Change Streams** — The rule engine watches the `rules` collection via a Change Stream, so rule updates from the API/dashboard take effect immediately without restarting the service.
 
 **Sidecar network sharing** — Each Dapr sidecar uses `network_mode: "service:<app>"` to share the app's network namespace, allowing app ↔ sidecar communication on `localhost`.
+
+**OPC UA Information Model** — The OPC UA server exposes a hierarchical address space (Factory > Cluster > Machine > Sensor Variables) in namespace 1 (ns=1). Variables use string-based NodeIds (`ns=1;s=machine-001.temperature`) and return live simulated values via getter callbacks.
+
+**OPC UA Gateway Pattern** — The gateway browses the server's address space at startup to discover all sensor NodeIds, then creates a subscription with MonitoredItems. On each DataValue change, it maps OPC UA concepts (StatusCode → `qualityCode`, sourceTimestamp, serverTimestamp) to the pipeline format and publishes to Kafka via Dapr. This demonstrates the standard OT→IT gateway pattern.
+
+**SCADA Tag Registry** — The API exposes a tag registry (`GET /api/tags`) mapping OPC UA NodeIds to SCADA-style tag names (e.g., `M001_TEMP`) with engineering units and four-level alarm limits (HiHi/Hi/Lo/LoLo) per ISA-18.2 conventions.

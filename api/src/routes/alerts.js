@@ -62,4 +62,32 @@ router.patch("/:id/ack", async (req, res) => {
   }
 });
 
+// PATCH /api/alerts/:id/shelve — Shelve an alert for N minutes
+router.patch("/:id/shelve", async (req, res) => {
+  try {
+    const { minutes = 30 } = req.body || {};
+    const shelvedUntil = new Date(Date.now() + minutes * 60 * 1000);
+
+    const result = await alertsCollection.updateOne(
+      { _id: new ObjectId(req.params.id) },
+      {
+        $set: {
+          shelved: true,
+          shelvedUntil,
+          shelvedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: "Alert not found" });
+    }
+
+    res.json({ success: true, message: `Alert shelved until ${shelvedUntil.toISOString()}` });
+  } catch (err) {
+    console.error("Error /alerts/:id/shelve:", err.message);
+    res.status(500).json({ error: "MongoDB update error" });
+  }
+});
+
 module.exports = { router, initMongo };

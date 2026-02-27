@@ -3,12 +3,7 @@ const { Router } = require("express");
 
 const router = Router();
 
-let mqttClient = null;
 const MACHINES_FILE = process.env.MACHINES_FILE || "/app/machines.json";
-
-function initMachines(mqtt) {
-  mqttClient = mqtt;
-}
 
 function loadConfig() {
   const raw = fs.readFileSync(MACHINES_FILE, "utf8");
@@ -52,36 +47,14 @@ router.get("/clusters", (req, res) => {
   }
 });
 
-// POST /api/machines/:machineId/start — Send start command via MQTT
+// POST /api/machines/:machineId/start — Not available (OPC UA server manages simulation)
 router.post("/:machineId/start", (req, res) => {
-  const { machineId } = req.params;
-  if (!mqttClient || !mqttClient.connected) {
-    return res.status(503).json({ error: "MQTT not connected" });
-  }
-
-  const topic = `commands/${machineId}/control`;
-  mqttClient.publish(topic, JSON.stringify({ command: "start" }), { qos: 1 }, (err) => {
-    if (err) {
-      return res.status(500).json({ error: "Failed to publish command" });
-    }
-    res.json({ success: true, message: `Start command sent to ${machineId}` });
-  });
+  res.status(501).json({ error: "Machine control not available — OPC UA server manages all simulation" });
 });
 
-// POST /api/machines/:machineId/stop — Send stop command via MQTT
+// POST /api/machines/:machineId/stop — Not available (OPC UA server manages simulation)
 router.post("/:machineId/stop", (req, res) => {
-  const { machineId } = req.params;
-  if (!mqttClient || !mqttClient.connected) {
-    return res.status(503).json({ error: "MQTT not connected" });
-  }
-
-  const topic = `commands/${machineId}/control`;
-  mqttClient.publish(topic, JSON.stringify({ command: "stop" }), { qos: 1 }, (err) => {
-    if (err) {
-      return res.status(500).json({ error: "Failed to publish command" });
-    }
-    res.json({ success: true, message: `Stop command sent to ${machineId}` });
-  });
+  res.status(501).json({ error: "Machine control not available — OPC UA server manages all simulation" });
 });
 
-module.exports = { router, initMachines };
+module.exports = { router };
