@@ -28,11 +28,10 @@ export function SensorChart({ type, data, threshold }) {
   return (
     <div className="chart">
       <h3>{type.charAt(0).toUpperCase() + type.slice(1)}</h3>
-      <ResponsiveContainer width="100%" height={200}>
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="time" tick={{ fontSize: 10 }} />
-          <YAxis />
+      <ResponsiveContainer width="100%" height={80}>
+        <LineChart data={data} margin={{ top: 2, right: 4, bottom: 0, left: -20 }}>
+          <XAxis dataKey="time" tick={{ fontSize: 8 }} interval="preserveStartEnd" />
+          <YAxis tick={{ fontSize: 8 }} width={30} />
           <Tooltip />
           {threshold && <ReferenceLine
             y={threshold}

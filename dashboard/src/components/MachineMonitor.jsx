@@ -1,4 +1,3 @@
-import { SensorGauge } from "./SensorGauge";
 import { SensorChart } from "./SensorChart";
 
 const SENSOR_TYPES = ["temperature", "pressure", "vibration"];
@@ -41,17 +40,6 @@ export function MachineMonitor({
           </button>
         </div>
       </div>
-
-      <section className="machine-monitor__gauges">
-        {SENSOR_TYPES.map((type) => (
-          <SensorGauge
-            key={type}
-            type={type}
-            data={values[type]}
-            thresholds={thresholds}
-          />
-        ))}
-      </section>
 
       <section className="machine-monitor__charts">
         {SENSOR_TYPES.map((type) => (
