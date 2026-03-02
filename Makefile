@@ -16,7 +16,7 @@ up:
 
 .PHONY: down
 down:
-	$(COMPOSE) down -v
+	$(COMPOSE) down -v --remove-orphans
 
 # -------------------------------------------------
 # Reset complet (stop, remove volumes, rebuild, up)
