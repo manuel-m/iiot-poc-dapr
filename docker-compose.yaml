@@ -94,8 +94,6 @@ services:
   consumer:
     build: ./consumer
     container_name: iiot-consumer
-    ports:
-    - "9229:9229"    # debug
     depends_on:
       kafka:
         condition: service_healthy
@@ -125,7 +123,10 @@ services:
       - ./dapr/components:/components
     network_mode: "service:consumer"
     depends_on:
-      - consumer
+      consumer:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # API service
@@ -168,7 +169,10 @@ services:
       - ./dapr/components:/components
     network_mode: "service:api"
     depends_on:
-      - api
+      api:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # Dashboard (React + nginx)
@@ -191,7 +195,7 @@ services:
     environment:
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
-    command: ["node", "src/seed.js"]
+    command: ["python", "src/seed.py"]
     restart: "no"
 
   # Rule Engine service
@@ -226,7 +230,10 @@ services:
       - ./dapr/components:/components
     network_mode: "service:rule-engine"
     depends_on:
-      - rule-engine
+      rule-engine:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # --- Mosquitto (MQTT broker for machine commands) ---

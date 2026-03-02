@@ -1,8 +1,7 @@
-FROM node:22-alpine
+FROM python:3.12-slim
 WORKDIR /app
-RUN corepack enable
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 EXPOSE 4840
-CMD ["node", "src/index.js"]
+CMD ["python", "-m", "src.main"]

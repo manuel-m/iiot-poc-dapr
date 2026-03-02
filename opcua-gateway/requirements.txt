@@ -1,0 +1,4 @@
+asyncua
+fastapi
+uvicorn[standard]
+httpx
