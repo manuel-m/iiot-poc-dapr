@@ -195,7 +195,7 @@ services:
     environment:
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
-    command: ["python", "src/seed.py"]
+    command: ["/seed"]
     restart: "no"
 
   # Rule Engine service

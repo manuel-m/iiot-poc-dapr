@@ -1,7 +1,13 @@
-FROM python:3.12-slim
+FROM golang:1.24-alpine AS builder
 WORKDIR /app
-COPY requirements.txt .
-RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
+RUN CGO_ENABLED=0 go build -o /rule-engine .
+RUN CGO_ENABLED=0 go build -o /seed ./seed
+
+FROM alpine:3.19
+COPY --from=builder /rule-engine /rule-engine
+COPY --from=builder /seed /seed
 EXPOSE 3003
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "3003"]
+CMD ["/rule-engine"]
