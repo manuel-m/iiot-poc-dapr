@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-03-04T09:02:36.623Z"
+stopped_at: Completed 01-structured-logging/01-02-PLAN.md
+last_updated: "2026-03-04T15:07:09.552Z"
 last_activity: 2026-03-04 — Roadmap created
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 3
+  completed_plans: 1
   percent: 0
 ---
 
@@ -50,6 +50,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: —
 
 *Updated after each plan completion*
+| Phase 01-structured-logging P02 | 3min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -63,6 +64,9 @@ Recent decisions affecting current work:
 - Architecture: Alloy reads Docker socket via `loki.source.docker` — Loki down never blocks container startup
 - Labels: Keep Loki labels to `service`, `level`, `env` only — no high-cardinality OPC UA fields
 - Datasources: Set explicit stable `uid:` strings in datasource YAML to avoid dashboard breakage after `down -v`
+- [Phase 01-structured-logging]: Alert triggers logged at info level with severity/ruleId/sensorId/value fields — significant domain events operators need visible by default
+- [Phase 01-structured-logging]: Machine start/stop events logged at info level with machineId field — significant control events
+- [Phase 01-structured-logging]: Per-sensor-data processing at debug level — 90 readings/sec at info would flood Loki
 
 ### Pending Todos
 
@@ -75,6 +79,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04T09:02:36.620Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-structured-logging/01-CONTEXT.md
+Last session: 2026-03-04T15:07:09.549Z
+Stopped at: Completed 01-structured-logging/01-02-PLAN.md
+Resume file: None
