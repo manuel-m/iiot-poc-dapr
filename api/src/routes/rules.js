@@ -1,5 +1,6 @@
 const { Router } = require("express");
 const { ObjectId } = require("mongodb");
+const log = require("../logger").child({ component: "routes-rules" });
 
 const router = Router();
 
@@ -7,16 +8,17 @@ let rulesCollection;
 
 function initRules(db) {
   rulesCollection = db.collection("rules");
-  console.log("API connected to MongoDB (rules)");
+  log.info("API connected to MongoDB (rules)");
 }
 
 // GET /api/rules — List all rules
 router.get("/", async (req, res) => {
   try {
     const rules = await rulesCollection.find().sort({ sensorType: 1 }).toArray();
+    log.debug({ count: rules.length }, "Rules queried");
     res.json({ data: rules, count: rules.length });
   } catch (err) {
-    console.error("Error GET /rules:", err.message);
+    log.error({ err }, "Rule operation failed");
     res.status(500).json({ error: "MongoDB read error" });
   }
 });
@@ -39,9 +41,10 @@ router.post("/", async (req, res) => {
     };
 
     const result = await rulesCollection.insertOne(rule);
+    log.info({ ruleId }, "Rule created");
     res.status(201).json({ data: { ...rule, _id: result.insertedId } });
   } catch (err) {
-    console.error("Error POST /rules:", err.message);
+    log.error({ err }, "Rule operation failed");
     res.status(500).json({ error: "MongoDB write error" });
   }
 });
@@ -61,9 +64,10 @@ router.put("/:id", async (req, res) => {
       return res.status(404).json({ error: "Rule not found" });
     }
 
+    log.info({ ruleId: req.params.id }, "Rule updated");
     res.json({ success: true, message: "Rule updated" });
   } catch (err) {
-    console.error("Error PUT /rules/:id:", err.message);
+    log.error({ err }, "Rule operation failed");
     res.status(500).json({ error: "MongoDB update error" });
   }
 });
@@ -79,9 +83,10 @@ router.delete("/:id", async (req, res) => {
       return res.status(404).json({ error: "Rule not found" });
     }
 
+    log.info({ ruleId: req.params.id }, "Rule deleted");
     res.json({ success: true, message: "Rule deleted" });
   } catch (err) {
-    console.error("Error DELETE /rules/:id:", err.message);
+    log.error({ err }, "Rule operation failed");
     res.status(500).json({ error: "MongoDB delete error" });
   }
 });

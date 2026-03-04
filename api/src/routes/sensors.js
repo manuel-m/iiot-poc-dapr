@@ -1,5 +1,6 @@
 const { Router } = require("express");
 const { InfluxDB } = require("@influxdata/influxdb-client");
+const log = require("../logger").child({ component: "routes-sensors" });
 
 const router = Router();
 
@@ -43,9 +44,10 @@ router.get("/latest", async (req, res) => {
       timestamp: r._time,
     }));
 
+    log.debug({ count: latest.length }, "Sensor data queried");
     res.json({ data: latest });
   } catch (err) {
-    console.error("Error /sensors/latest:", err.message);
+    log.error({ err }, "Sensor query failed");
     res.status(500).json({ error: "InfluxDB read error" });
   }
 });
@@ -87,9 +89,10 @@ router.get("/history", async (req, res) => {
       timestamp: r._time,
     }));
 
+    log.debug({ count: history.length, type: safeType, range: safeRange }, "Sensor data queried");
     res.json({ type: safeType, range: safeRange, data: history });
   } catch (err) {
-    console.error("Error /sensors/history:", err.message);
+    log.error({ err }, "Sensor query failed");
     res.status(500).json({ error: "InfluxDB read error" });
   }
 });

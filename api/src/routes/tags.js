@@ -1,5 +1,6 @@
 const fs = require("fs");
 const { Router } = require("express");
+const log = require("../logger").child({ component: "routes-tags" });
 
 const router = Router();
 
@@ -24,7 +25,8 @@ function buildTagRegistry() {
   try {
     const raw = fs.readFileSync(MACHINES_FILE, "utf8");
     config = JSON.parse(raw);
-  } catch {
+  } catch (err) {
+    log.error({ err }, "Failed to load machines file for tag registry");
     return [];
   }
 
@@ -54,6 +56,7 @@ function buildTagRegistry() {
 // GET /api/tags — Full tag registry
 router.get("/", (req, res) => {
   const tags = buildTagRegistry();
+  log.debug({ count: tags.length }, "Tag registry queried");
   res.json({ data: tags, count: tags.length });
 });
 

@@ -1,6 +1,7 @@
 const fs = require("fs");
 const { Router } = require("express");
 const { getMqttClient } = require("../mqttClient");
+const log = require("../logger").child({ component: "routes-machines" });
 
 const router = Router();
 
@@ -27,7 +28,7 @@ router.get("/", (req, res) => {
 
     res.json({ data: machines, count: machines.length });
   } catch (err) {
-    console.error("Error GET /machines:", err.message);
+    log.error({ err }, "Failed to load machines config");
     res.status(500).json({ error: "Failed to load machines config" });
   }
 });
@@ -43,7 +44,7 @@ router.get("/clusters", (req, res) => {
 
     res.json({ data: clusters, count: clusters.length });
   } catch (err) {
-    console.error("Error GET /machines/clusters:", err.message);
+    log.error({ err }, "Failed to load clusters config");
     res.status(500).json({ error: "Failed to load machines config" });
   }
 });
@@ -57,9 +58,10 @@ router.post("/:machineId/start", (req, res) => {
 
   client.publish(topic, payload, (err) => {
     if (err) {
-      console.error(`MQTT publish error (start ${machineId}):`, err);
+      log.error({ err, machineId }, "Machine command failed");
       return res.status(500).json({ error: "Failed to send start command" });
     }
+    log.info({ machineId, action: "start" }, "Machine command sent");
     res.json({ status: "ok", machineId, command: "start" });
   });
 });
@@ -73,9 +75,10 @@ router.post("/:machineId/stop", (req, res) => {
 
   client.publish(topic, payload, (err) => {
     if (err) {
-      console.error(`MQTT publish error (stop ${machineId}):`, err);
+      log.error({ err, machineId }, "Machine command failed");
       return res.status(500).json({ error: "Failed to send stop command" });
     }
+    log.info({ machineId, action: "stop" }, "Machine command sent");
     res.json({ status: "ok", machineId, command: "stop" });
   });
 });

@@ -107,6 +107,7 @@ services:
       INFLUX_TOKEN: "my-super-secret-token"
       INFLUX_ORG: "iiot-poc"
       INFLUX_BUCKET: "sensors"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   # Dapr sidecar for the consumer
@@ -151,6 +152,7 @@ services:
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
       MQTT_BROKER_URL: "mqtt://mosquitto:1883"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   api-dapr:
@@ -209,6 +211,7 @@ services:
       APP_PORT: "3003"
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   rule-engine-dapr:
@@ -252,6 +255,7 @@ services:
       OPCUA_PORT: "4840"
       SIMULATION_INTERVAL_MS: "2000"
       MQTT_BROKER_URL: "mqtt://mosquitto:1883"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   # --- OPC UA Gateway (OPC UA → Kafka via Dapr) ---
@@ -268,6 +272,7 @@ services:
       OPCUA_ENDPOINT: "opc.tcp://opcua-server:4840/UA/IIoTServer"
       PUBLISHING_INTERVAL_MS: "1000"
       SAMPLING_INTERVAL_MS: "1000"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   opcua-gateway-dapr:

@@ -1,5 +1,6 @@
 const { Router } = require("express");
 const { MongoClient, ObjectId } = require("mongodb");
+const log = require("../logger").child({ component: "routes-alerts" });
 
 const router = Router();
 
@@ -12,7 +13,7 @@ async function initMongo() {
   await client.connect();
   const db = client.db(process.env.MONGO_DB || "iiot-alerts");
   alertsCollection = db.collection("alerts");
-  console.log("API connected to MongoDB (alerts)");
+  log.info("API connected to MongoDB (alerts)");
   return db;
 }
 
@@ -31,9 +32,10 @@ router.get("/", async (req, res) => {
       .limit(parseInt(limit, 10))
       .toArray();
 
+    log.debug({ count: alerts.length }, "Alerts queried");
     res.json({ data: alerts, count: alerts.length });
   } catch (err) {
-    console.error("Error /alerts:", err.message);
+    log.error({ err }, "Alert query failed");
     res.status(500).json({ error: "MongoDB read error" });
   }
 });
@@ -57,7 +59,7 @@ router.patch("/:id/ack", async (req, res) => {
 
     res.json({ success: true, message: "Alert acknowledged" });
   } catch (err) {
-    console.error("Error /alerts/:id/ack:", err.message);
+    log.error({ err }, "Alert acknowledge failed");
     res.status(500).json({ error: "MongoDB update error" });
   }
 });
@@ -85,7 +87,7 @@ router.patch("/:id/shelve", async (req, res) => {
 
     res.json({ success: true, message: `Alert shelved until ${shelvedUntil.toISOString()}` });
   } catch (err) {
-    console.error("Error /alerts/:id/shelve:", err.message);
+    log.error({ err }, "Alert shelve failed");
     res.status(500).json({ error: "MongoDB update error" });
   }
 });

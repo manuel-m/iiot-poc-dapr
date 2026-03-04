@@ -1,6 +1,7 @@
 const { OPCUAServer, ServerState } = require("node-opcua");
 const fs = require("fs");
 const path = require("path");
+const logger = require("./logger");
 const { buildAddressSpace, startSimulation } = require("./addressSpace");
 const { initMqttCommandHandler } = require("./mqttCommandHandler");
 
@@ -25,18 +26,22 @@ async function main() {
   });
 
   await server.initialize();
+  logger.info("OPC UA server initialized");
 
   // Build the OPC UA information model
   buildAddressSpace(server, machinesConfig);
 
   await server.start();
 
-  const endpointUrl = server.getEndpointUrl();
-  console.log(`OPC UA Server started on ${endpointUrl}`);
-  console.log(`  Port: ${PORT}`);
-  console.log(`  Resource path: /UA/IIoTServer`);
-  console.log(`  Machines: ${machinesConfig.machines.length}`);
-  console.log(`  Clusters: ${machinesConfig.clusters.length}`);
+  logger.info(
+    {
+      port: PORT,
+      hostname: HOSTNAME,
+      machines: machinesConfig.machines.length,
+      clusters: machinesConfig.clusters.length,
+    },
+    "OPC UA server started"
+  );
 
   // Start simulating sensor values
   startSimulation(machinesConfig, SIMULATION_INTERVAL);
@@ -44,23 +49,21 @@ async function main() {
   // Connect to MQTT broker for machine start/stop commands
   initMqttCommandHandler();
 
-  console.log("--- OPC UA Server running, press Ctrl+C to stop ---");
-
   // Graceful shutdown
   process.on("SIGINT", async () => {
-    console.log("\nShutting down OPC UA server...");
+    logger.info("OPC UA server shutting down");
     await server.shutdown();
-    console.log("OPC UA server stopped.");
     process.exit(0);
   });
 
   process.on("SIGTERM", async () => {
+    logger.info("OPC UA server shutting down");
     await server.shutdown();
     process.exit(0);
   });
 }
 
 main().catch((err) => {
-  console.error("Fatal error:", err);
+  logger.fatal({ err }, "Fatal startup error");
   process.exit(1);
 });
