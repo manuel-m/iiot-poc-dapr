@@ -28,7 +28,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Running `docker compose logs opcua-gateway consumer rule-engine` shows the same JSON structure in each service
   3. No console.log call remains in any Node.js service; all log output routes through pino
   4. Existing service behavior is unchanged — HTTP responses, Kafka messages, and database writes function identically after the logging change
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Install pino across all services, create logger.js singletons, convert consumer + opcua-gateway
+- [ ] 01-02-PLAN.md — Convert rule-engine + opcua-server to pino with child loggers
+- [ ] 01-03-PLAN.md — Convert api service (routes, WebSocket, MQTT, HTTP middleware)
 
 ### Phase 2: Observability Infrastructure
 **Goal**: All container logs flow to Loki and container metrics flow to Prometheus, with Alloy as the single collection agent
@@ -71,7 +76,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Structured Logging | 0/? | Not started | - |
+| 1. Structured Logging | 0/3 | Planning complete | - |
 | 2. Observability Infrastructure | 0/? | Not started | - |
 | 3. Grafana Dashboards | 0/? | Not started | - |
 | 4. Alerting | 0/? | Not started | - |
