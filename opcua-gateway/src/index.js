@@ -6,6 +6,7 @@ const {
   TimestampsToReturn,
   AttributeIds,
 } = require("node-opcua-client");
+const logger = require("./logger");
 const { discoverSensorNodes } = require("./discovery");
 
 const APP_PORT = parseInt(process.env.APP_PORT || "3004", 10);
@@ -39,12 +40,12 @@ async function publishToDapr(data) {
     }
 
     stats.published++;
-    if (stats.published % 50 === 0) {
-      console.log(`Stats: ${stats.published} published, ${stats.errors} errors`);
+    if (stats.published % 100 === 0) {
+      logger.debug({ published: stats.published, errors: stats.errors }, "Gateway stats");
     }
   } catch (err) {
     stats.errors++;
-    console.error("Dapr publish error:", err.message);
+    logger.error({ err }, "Dapr publish error");
   }
 }
 
@@ -57,7 +58,7 @@ function mapQualityCode(statusCode) {
 }
 
 async function startGateway() {
-  console.log(`Connecting to OPC UA server: ${OPCUA_ENDPOINT}`);
+  logger.info({ opcuaEndpoint: OPCUA_ENDPOINT }, "Connecting to OPC UA server");
 
   const client = OPCUAClient.create({
     securityMode: MessageSecurityMode.None,
@@ -71,10 +72,10 @@ async function startGateway() {
     try {
       await client.connect(OPCUA_ENDPOINT);
       connected = true;
-      console.log("Connected to OPC UA server");
+      logger.info("Connected to OPC UA server");
       break;
     } catch (err) {
-      console.log(`Connection attempt ${attempt}/30 failed: ${err.message}`);
+      logger.debug({ attempt, maxAttempts: 30, err }, "Connection attempt failed");
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
@@ -84,7 +85,7 @@ async function startGateway() {
   }
 
   const session = await client.createSession();
-  console.log("OPC UA session created");
+  logger.info("OPC UA session created");
 
   // Discover sensor nodes by browsing address space
   const sensorNodes = await discoverSensorNodes(session);
@@ -102,10 +103,12 @@ async function startGateway() {
     priority: 1,
   });
 
-  console.log(`Subscription created (publishingInterval: ${PUBLISHING_INTERVAL}ms)`);
+  logger.info({ publishingInterval: PUBLISHING_INTERVAL }, "OPC UA subscription created");
 
   // Create monitored items for each sensor
   for (const sensor of sensorNodes) {
+    const machineLog = logger.child({ component: "subscription", machineId: sensor.machineId });
+
     const monitoredItem = await subscription.monitor(
       {
         nodeId: sensor.nodeId,
@@ -141,19 +144,22 @@ async function startGateway() {
         source: "opcua",
       };
 
+      machineLog.debug({ sensorType: sensor.sensorType, value: sensorData.value }, "Sensor data changed");
       publishToDapr(sensorData);
     });
   }
 
-  console.log(`Monitoring ${sensorNodes.length} sensor nodes`);
+  logger.info(
+    { opcuaEndpoint: OPCUA_ENDPOINT, publishingInterval: PUBLISHING_INTERVAL, samplingInterval: SAMPLING_INTERVAL, sensorCount: sensorNodes.length },
+    "Gateway started"
+  );
 
   // Graceful shutdown
   const shutdown = async () => {
-    console.log("\nShutting down OPC UA gateway...");
+    logger.info("Gateway shutting down");
     await subscription.terminate();
     await session.close();
     await client.disconnect();
-    console.log("OPC UA gateway stopped.");
     process.exit(0);
   };
 
@@ -170,10 +176,10 @@ app.get("/health", (req, res) => {
 });
 
 app.listen(APP_PORT, () => {
-  console.log(`OPC UA Gateway health endpoint on port ${APP_PORT}`);
+  logger.info({ port: APP_PORT }, "OPC UA Gateway health endpoint started");
 
   // Start OPC UA client after express is up
   startGateway().catch((err) => {
-    console.error("Gateway startup error:", err.message);
+    logger.error({ err }, "Gateway startup error");
   });
 });

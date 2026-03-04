@@ -1,4 +1,6 @@
 const { AttributeIds, NodeClass, DataType } = require("node-opcua-client");
+const logger = require("./logger");
+const log = logger.child({ component: "discovery" });
 
 /**
  * Browse the OPC UA address space from the IIoTFactory folder
@@ -17,7 +19,7 @@ async function discoverSensorNodes(session) {
     (ref) => ref.browseName.name === "IIoTFactory"
   );
   if (!factoryRef) {
-    console.warn("IIoTFactory folder not found in address space");
+    log.warn("IIoTFactory folder not found in address space");
     return discovered;
   }
 
@@ -50,7 +52,7 @@ async function discoverSensorNodes(session) {
     }
   }
 
-  console.log(`Discovered ${discovered.length} sensor nodes via browse`);
+  log.info({ count: discovered.length }, "Sensor nodes discovered via browse");
   return discovered;
 }
 
