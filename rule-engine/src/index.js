@@ -1,4 +1,5 @@
 const express = require("express");
+const logger = require("./logger");
 const { RuleLoader } = require("./ruleLoader");
 const { evaluate } = require("./evaluator");
 
@@ -60,20 +61,21 @@ app.post("/sensor-data", async (req, res) => {
       });
 
       stats.alertsTriggered++;
-      console.log(
-        `ALERT [${alert.severity}]: ${alert.message}`
+      logger.info(
+        { severity: alert.severity, ruleId: alert.ruleId, sensorId: alert.sensorId, value: alert.value },
+        "Alert triggered"
       );
     }
 
-    if (stats.processed % 30 === 0) {
-      console.log(
-        `Stats: ${stats.processed} evaluated, ${stats.alertsTriggered} alerts triggered`
-      );
+    if (stats.processed % 50 === 0) {
+      logger.debug({ processed: stats.processed, alerts: stats.alertsTriggered }, "Rule engine stats");
     }
+
+    logger.debug({ sensorId: reading.sensorId, type: reading.type, value: reading.value }, "Sensor data processed");
 
     res.json({ status: "SUCCESS" });
   } catch (err) {
-    console.error("Processing error:", err.message);
+    logger.error({ err }, "Rule evaluation failed");
     res.status(500).json({ error: err.message });
   }
 });
@@ -92,23 +94,18 @@ async function start() {
   await ruleLoader.init();
 
   app.listen(APP_PORT, () => {
-    console.log(`Rule Engine listening on port ${APP_PORT}`);
-    console.log(`  MongoDB: ${MONGO_URL}/${MONGO_DB}`);
-    console.log(`  Dapr sidecar: http://localhost:${DAPR_PORT}`);
-    console.log(`  Rules loaded: ${ruleLoader.rules.length}`);
-    console.log("--- Rule Engine active, waiting for sensor data ---");
+    logger.info({ port: APP_PORT, mongoUrl: MONGO_URL, mongoDb: MONGO_DB }, "Rule engine started");
   });
 }
 
 start().catch((err) => {
-  console.error("Fatal error:", err);
+  logger.fatal({ err }, "Fatal startup error");
   process.exit(1);
 });
 
 // Graceful shutdown
 process.on("SIGINT", async () => {
-  console.log("\nStopping Rule Engine...");
+  logger.info("Rule engine shutting down");
   await ruleLoader.close();
-  console.log("Rule Engine stopped.");
   process.exit(0);
 });

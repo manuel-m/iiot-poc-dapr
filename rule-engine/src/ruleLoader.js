@@ -1,4 +1,5 @@
 const { MongoClient } = require("mongodb");
+const log = require('./logger').child({ component: 'rule-loader' });
 
 class RuleLoader {
   constructor(mongoUrl, dbName) {
@@ -26,18 +27,18 @@ class RuleLoader {
     // Watch for rule changes via Change Stream
     this.watchChanges();
 
-    console.log(`Rule loader initialized (${this.rules.length} rules loaded)`);
+    log.info({ rulesCount: this.rules.length }, "Rule loader initialized");
   }
 
   async loadRules() {
     this.rules = await this.rulesCollection.find({ enabled: true }).toArray();
-    console.log(`Rules reloaded: ${this.rules.length} active rules`);
+    log.info({ rulesCount: this.rules.length }, "Rules loaded from MongoDB");
   }
 
   watchChanges() {
     const changeStream = this.rulesCollection.watch();
     changeStream.on("change", async () => {
-      console.log("Rules collection changed — reloading...");
+      log.info("Rules collection changed, reloading");
       await this.loadRules();
     });
   }
