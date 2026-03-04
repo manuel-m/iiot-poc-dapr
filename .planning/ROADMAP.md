@@ -12,7 +12,7 @@ This roadmap adds a production-quality observability layer to the existing IIoT 
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Structured Logging** - Replace console.log with pino across all Node.js services
+- [x] **Phase 1: Structured Logging** - Replace console.log with pino across all Node.js services (completed 2026-03-04)
 - [ ] **Phase 2: Observability Infrastructure** - Deploy Loki, Prometheus, and Alloy in Docker Compose
 - [ ] **Phase 3: Grafana Dashboards** - Provision Grafana with datasources and pre-built dashboards
 - [ ] **Phase 4: Alerting** - Add error-rate and container-restart alerts in Grafana
@@ -28,7 +28,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Running `docker compose logs opcua-gateway consumer rule-engine` shows the same JSON structure in each service
   3. No console.log call remains in any Node.js service; all log output routes through pino
   4. Existing service behavior is unchanged — HTTP responses, Kafka messages, and database writes function identically after the logging change
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 01-01-PLAN.md — Install pino across all services, create logger.js singletons, convert consumer + opcua-gateway
@@ -76,7 +76,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Structured Logging | 2/3 | In Progress|  |
+| 1. Structured Logging | 3/3 | Complete   | 2026-03-04 |
 | 2. Observability Infrastructure | 0/? | Not started | - |
 | 3. Grafana Dashboards | 0/? | Not started | - |
 | 4. Alerting | 0/? | Not started | - |

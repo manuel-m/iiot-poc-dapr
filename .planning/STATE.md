@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 01-structured-logging-01-01-PLAN.md
-last_updated: "2026-03-04T15:07:57.550Z"
+stopped_at: Completed 01-structured-logging-03-PLAN.md
+last_updated: "2026-03-04T15:08:36.270Z"
 last_activity: 2026-03-04 — Roadmap created
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -52,6 +52,7 @@ Progress: [░░░░░░░░░░] 0%
 *Updated after each plan completion*
 | Phase 01-structured-logging P02 | 3min | 2 tasks | 7 files |
 | Phase 01-structured-logging P01 | 4min | 2 tasks | 18 files |
+| Phase 01-structured-logging P03 | 4 | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,9 @@ Recent decisions affecting current work:
 - [Phase 01-structured-logging]: pino formatters.level converts numeric level to string label — required for Loki {level='error'} queries
 - [Phase 01-structured-logging]: Per-message sensor events at debug level — info would flood Loki at 90 readings/second
 - [Phase 01-structured-logging]: Stats logging interval % 100 (was % 10/% 50) — reduces debug log volume at high throughput
+- [Phase 01-structured-logging]: HTTP request middleware uses manual res.on('finish') pattern rather than pino-http to avoid extra dependency
+- [Phase 01-structured-logging]: Per-message sensor data logged at debug level to avoid flooding Loki at 90 readings/second
+- [Phase 01-structured-logging]: Child loggers per module with component field (routes-alerts, routes-machines, routes-rules, routes-sensors, routes-tags, websocket, mqtt)
 
 ### Pending Todos
 
@@ -84,6 +88,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04T15:07:57.547Z
-Stopped at: Completed 01-structured-logging-01-01-PLAN.md
+Last session: 2026-03-04T15:08:36.267Z
+Stopped at: Completed 01-structured-logging-03-PLAN.md
 Resume file: None
