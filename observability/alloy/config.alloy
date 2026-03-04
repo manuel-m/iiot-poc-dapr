@@ -1,0 +1,60 @@
+// Discover all running Docker containers
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Relabel discovered containers to extract meaningful labels
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  // Strip leading slash from container name (e.g. /iiot-api -> iiot-api)
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container_name"
+  }
+
+  // Tag all container logs as job="docker"
+  rule {
+    target_label = "job"
+    replacement  = "docker"
+  }
+}
+
+// Collect logs from all discovered Docker containers
+loki.source.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.containers.output
+  forward_to       = [loki.process.pipeline.receiver]
+  refresh_interval = "5s"
+}
+
+// Parse pino JSON logs and extract service/level labels
+loki.process "pipeline" {
+  // Extract service and level fields from pino JSON log lines.
+  // Non-JSON lines (Kafka, MongoDB, etc.) are passed through unchanged
+  // with empty service/level labels - this is intentional.
+  stage.json {
+    expressions = {
+      service = "service",
+      level   = "level",
+    }
+  }
+
+  // Promote extracted fields to Loki stream labels
+  stage.labels {
+    values = {
+      service = "",
+      level   = "",
+    }
+  }
+
+  forward_to = [loki.write.loki.receiver]
+}
+
+// Write logs to Loki
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
