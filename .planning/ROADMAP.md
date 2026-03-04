@@ -13,7 +13,7 @@ This roadmap adds a production-quality observability layer to the existing IIoT 
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Structured Logging** - Replace console.log with pino across all Node.js services (completed 2026-03-04)
-- [ ] **Phase 2: Observability Infrastructure** - Deploy Loki, Prometheus, and Alloy in Docker Compose
+- [x] **Phase 2: Observability Infrastructure** - Deploy Loki, Prometheus, and Alloy in Docker Compose (completed 2026-03-04)
 - [ ] **Phase 3: Grafana Dashboards** - Provision Grafana with datasources and pre-built dashboards
 - [ ] **Phase 4: Alerting** - Add error-rate and container-restart alerts in Grafana
 
@@ -45,7 +45,7 @@ Plans:
   3. Querying `{container_name=~".+"}` in Loki returns log streams from all running containers
   4. Prometheus at `http://localhost:9090/targets` shows cAdvisor and Node Exporter in state=UP
   5. Log and metric data persists across `docker compose down && docker compose up` (named volumes intact)
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
 
 Plans:
 - [ ] 02-01-PLAN.md — Deploy Loki, Alloy, Prometheus, cAdvisor, Node Exporter, and Grafana with config files and docker-compose integration
@@ -80,6 +80,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Structured Logging | 3/3 | Complete   | 2026-03-04 |
-| 2. Observability Infrastructure | 0/1 | In progress | - |
+| 2. Observability Infrastructure | 1/1 | Complete   | 2026-03-04 |
 | 3. Grafana Dashboards | 0/? | Not started | - |
 | 4. Alerting | 0/? | Not started | - |

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-03-04T15:25:30.759Z"
+stopped_at: Completed 02-01-PLAN.md (observability infrastructure)
+last_updated: "2026-03-04T20:38:23.898Z"
 last_activity: 2026-03-04 — Roadmap created
 progress:
   total_phases: 4
-  completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  completed_phases: 2
+  total_plans: 4
+  completed_plans: 4
   percent: 0
 ---
 
@@ -53,6 +53,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-structured-logging P02 | 3min | 2 tasks | 7 files |
 | Phase 01-structured-logging P01 | 4min | 2 tasks | 18 files |
 | Phase 01-structured-logging P03 | 4 | 2 tasks | 10 files |
+| Phase 02-observability-infrastructure P01 | 30min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,8 @@ Recent decisions affecting current work:
 - [Phase 01-structured-logging]: HTTP request middleware uses manual res.on('finish') pattern rather than pino-http to avoid extra dependency
 - [Phase 01-structured-logging]: Per-message sensor data logged at debug level to avoid flooding Loki at 90 readings/second
 - [Phase 01-structured-logging]: Child loggers per module with component field (routes-alerts, routes-machines, routes-rules, routes-sensors, routes-tags, websocket, mqtt)
+- [Phase 02-observability-infrastructure]: Loki volume mount is loki-data:/loki (not /loki/data) to avoid permission denied on mkdir — Loki manages its own subdirectory layout
+- [Phase 02-observability-infrastructure]: delete_request_store: filesystem required in Loki compactor block when retention_enabled: true — Loki v3 fails startup without it
 
 ### Pending Todos
 
@@ -88,6 +91,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04T15:25:30.754Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-observability-infrastructure/02-CONTEXT.md
+Last session: 2026-03-04T20:38:23.894Z
+Stopped at: Completed 02-01-PLAN.md (observability infrastructure)
+Resume file: None
