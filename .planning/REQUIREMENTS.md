@@ -14,9 +14,9 @@
 ### Log Aggregation
 
 - [x] **AGG-01**: All Docker container logs collected into Loki via Grafana Alloy
-- [ ] **AGG-02**: Operator can filter logs by service name in Grafana
-- [ ] **AGG-03**: Operator can filter logs by level (error, warn, info) in Grafana
-- [ ] **AGG-04**: Operator can full-text search across all service logs in Grafana
+- [x] **AGG-02**: Operator can filter logs by service name in Grafana
+- [x] **AGG-03**: Operator can filter logs by level (error, warn, info) in Grafana
+- [x] **AGG-04**: Operator can full-text search across all service logs in Grafana
 - [x] **AGG-05**: Log retention configured at 30 days with automatic cleanup
 
 ### Container Metrics
@@ -26,12 +26,12 @@
 
 ### Dashboards
 
-- [ ] **DASH-01**: Pre-built Grafana log overview dashboard with service and level filters
+- [x] **DASH-01**: Pre-built Grafana log overview dashboard with service and level filters
 - [x] **DASH-02**: Pre-built Grafana container health dashboard with CPU/memory/restart panels
-- [ ] **DASH-03**: Log-level distribution panel showing errors over time per service
-- [ ] **DASH-04**: Log volume panel showing ingestion rate per service
-- [ ] **DASH-05**: Grafana datasources auto-provisioned on first launch (no manual setup)
-- [ ] **DASH-06**: All dashboards provisioned as code (survive container recreation)
+- [x] **DASH-03**: Log-level distribution panel showing errors over time per service
+- [x] **DASH-04**: Log volume panel showing ingestion rate per service
+- [x] **DASH-05**: Grafana datasources auto-provisioned on first launch (no manual setup)
+- [x] **DASH-06**: All dashboards provisioned as code (survive container recreation)
 
 ### Infrastructure
 
@@ -76,18 +76,18 @@
 | LOG-02 | Phase 1 | Complete |
 | LOG-03 | Phase 1 | Complete |
 | AGG-01 | Phase 2 | Complete |
-| AGG-02 | Phase 3 | Pending |
-| AGG-03 | Phase 3 | Pending |
-| AGG-04 | Phase 3 | Pending |
+| AGG-02 | Phase 3 | Complete |
+| AGG-03 | Phase 3 | Complete |
+| AGG-04 | Phase 3 | Complete |
 | AGG-05 | Phase 2 | Complete |
 | MET-01 | Phase 2 | Complete |
 | MET-02 | Phase 2 | Complete |
-| DASH-01 | Phase 3 | Pending |
+| DASH-01 | Phase 3 | Complete |
 | DASH-02 | Phase 3 | Complete |
-| DASH-03 | Phase 3 | Pending |
-| DASH-04 | Phase 3 | Pending |
-| DASH-05 | Phase 3 | Pending |
-| DASH-06 | Phase 3 | Pending |
+| DASH-03 | Phase 3 | Complete |
+| DASH-04 | Phase 3 | Complete |
+| DASH-05 | Phase 3 | Complete |
+| DASH-06 | Phase 3 | Complete |
 | INFRA-01 | Phase 2 | Complete |
 | INFRA-02 | Phase 2 | Complete |
 | INFRA-03 | Phase 2 | Complete |
