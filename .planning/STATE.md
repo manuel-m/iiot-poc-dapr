@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 03-grafana-dashboards-03-01-PLAN.md
-last_updated: "2026-03-05T06:52:25.759Z"
+stopped_at: Completed 03-grafana-dashboards-03-02-PLAN.md
+last_updated: "2026-03-05T07:48:56.449Z"
 last_activity: 2026-03-04 — Roadmap created
 progress:
   total_phases: 4
@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02-observability-infrastructure P01 | 30min | 3 tasks | 5 files |
 | Phase 03-grafana-dashboards P02 | 10min | 1 tasks | 1 files |
 | Phase 03-grafana-dashboards P01 | 3min | 2 tasks | 2 files |
+| Phase 03-grafana-dashboards P02 | 58min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,7 @@ Recent decisions affecting current work:
 - [Phase 03-grafana-dashboards]: Dapr sidecars shown individually (not aggregated) on container health dashboard — lets operators spot which sidecar is misbehaving
 - [Phase 03-grafana-dashboards]: allValue '.+' for Loki multi-select variables so {label=~'$var'} regex syntax works correctly in LogQL stream selectors
 - [Phase 03-grafana-dashboards]: Dashboard JSON schemaVersion 41 for Grafana 12 compatibility with provisioned dashboards
+- [Phase 03-grafana-dashboards]: cAdvisor uses image label (not name) for containerd-snapshotter environments — PromQL filter adjusted post-verification
 
 ### Pending Todos
 
@@ -98,6 +100,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T06:52:25.756Z
-Stopped at: Completed 03-grafana-dashboards-03-01-PLAN.md
+Last session: 2026-03-05T07:48:56.446Z
+Stopped at: Completed 03-grafana-dashboards-03-02-PLAN.md
 Resume file: None
