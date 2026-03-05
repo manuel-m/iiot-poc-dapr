@@ -336,13 +336,42 @@ services:
       - prometheus-data:/prometheus
     restart: unless-stopped
 
+  cadvisor-fix:
+    image: docker:27-cli
+    container_name: iiot-cadvisor-fix
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        while true; do
+          for id in $$(docker ps -q --no-trunc 2>/dev/null); do
+            dir="/layerdb/$$id"
+            [ -f "$$dir/mount-id" ] || { mkdir -p "$$dir"; echo stub > "$$dir/mount-id"; }
+          done
+          sleep 5
+        done
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - cadvisor-layerdb:/layerdb
+    restart: unless-stopped
+
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.51.0
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
     container_name: iiot-cadvisor
+    privileged: true
+    command:
+      - "--docker_only=true"
+      - "--housekeeping_interval=10s"
+      - "--store_container_labels=true"
+    depends_on:
+      - cadvisor-fix
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /sys:/sys:ro
-      - /var/lib/docker:/var/lib/docker:ro
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - /proc:/rootfs/proc:ro
+      - /etc/hostname:/rootfs/etc/hostname:ro
+      - cadvisor-layerdb:/rootfs/var/lib/docker/image/overlayfs/layerdb/mounts
     restart: unless-stopped
 
   node-exporter:
@@ -385,3 +414,4 @@ volumes:
   loki-data:
   prometheus-data:
   grafana-data:
+  cadvisor-layerdb:
