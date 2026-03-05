@@ -99,7 +99,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (service) (rate({service=~\"$service\", level=~\"$level\"} [$__interval]))",
+          "expr": "sum by (service) (rate({service=~\"$service\"} | level=~\"$level\" [$__interval]))",
           "legendFormat": "{{service}}",
           "refId": "A"
         }
@@ -196,7 +196,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (service) (rate({service=~\"$service\", level=\"error\"} [$__interval]))",
+          "expr": "sum by (service) (rate({service=~\"$service\"} | level=\"error\" [$__interval]))",
           "legendFormat": "{{service}}",
           "refId": "A"
         }
@@ -386,7 +386,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service=~\"$service\", level=~\"$level\"} |=~ \"$search\"",
+          "expr": "{service=~\"$service\"} | level=~\"$level\" |~ \"$search\"",
           "legendFormat": "",
           "refId": "A"
         }
