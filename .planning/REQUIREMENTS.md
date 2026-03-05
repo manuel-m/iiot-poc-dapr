@@ -27,7 +27,7 @@
 ### Dashboards
 
 - [ ] **DASH-01**: Pre-built Grafana log overview dashboard with service and level filters
-- [ ] **DASH-02**: Pre-built Grafana container health dashboard with CPU/memory/restart panels
+- [x] **DASH-02**: Pre-built Grafana container health dashboard with CPU/memory/restart panels
 - [ ] **DASH-03**: Log-level distribution panel showing errors over time per service
 - [ ] **DASH-04**: Log volume panel showing ingestion rate per service
 - [ ] **DASH-05**: Grafana datasources auto-provisioned on first launch (no manual setup)
@@ -83,7 +83,7 @@
 | MET-01 | Phase 2 | Complete |
 | MET-02 | Phase 2 | Complete |
 | DASH-01 | Phase 3 | Pending |
-| DASH-02 | Phase 3 | Pending |
+| DASH-02 | Phase 3 | Complete |
 | DASH-03 | Phase 3 | Pending |
 | DASH-04 | Phase 3 | Pending |
 | DASH-05 | Phase 3 | Pending |

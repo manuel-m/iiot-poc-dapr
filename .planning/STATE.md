@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 3 context gathered
-last_updated: "2026-03-04T21:07:44.647Z"
+stopped_at: "Checkpoint: 03-02 Task 2 human-verify (container health dashboard visual verification)"
+last_updated: "2026-03-05T06:52:23.138Z"
 last_activity: 2026-03-04 — Roadmap created
 progress:
   total_phases: 4
-  completed_phases: 2
-  total_plans: 4
-  completed_plans: 4
+  completed_phases: 3
+  total_plans: 6
+  completed_plans: 6
   percent: 0
 ---
 
@@ -54,6 +54,8 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-structured-logging P01 | 4min | 2 tasks | 18 files |
 | Phase 01-structured-logging P03 | 4 | 2 tasks | 10 files |
 | Phase 02-observability-infrastructure P01 | 30min | 3 tasks | 5 files |
+| Phase 03-grafana-dashboards P02 | 10min | 1 tasks | 1 files |
+| Phase 03-grafana-dashboards P01 | 3min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -79,6 +81,11 @@ Recent decisions affecting current work:
 - [Phase 01-structured-logging]: Child loggers per module with component field (routes-alerts, routes-machines, routes-rules, routes-sensors, routes-tags, websocket, mqtt)
 - [Phase 02-observability-infrastructure]: Loki volume mount is loki-data:/loki (not /loki/data) to avoid permission denied on mkdir — Loki manages its own subdirectory layout
 - [Phase 02-observability-infrastructure]: delete_request_store: filesystem required in Loki compactor block when retention_enabled: true — Loki v3 fails startup without it
+- [Phase 03-grafana-dashboards]: Collapsed Grafana rows nest child panels in row.panels[] array; expanded rows use sibling panels at top level — matches Grafana JSON schema for collapsible rows
+- [Phase 03-grafana-dashboards]: Restart threshold: container restart stat panel turns red at value >= 1 (any restart triggers red visual)
+- [Phase 03-grafana-dashboards]: Dapr sidecars shown individually (not aggregated) on container health dashboard — lets operators spot which sidecar is misbehaving
+- [Phase 03-grafana-dashboards]: allValue '.+' for Loki multi-select variables so {label=~'$var'} regex syntax works correctly in LogQL stream selectors
+- [Phase 03-grafana-dashboards]: Dashboard JSON schemaVersion 41 for Grafana 12 compatibility with provisioned dashboards
 
 ### Pending Todos
 
@@ -91,6 +98,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-04T21:07:44.644Z
-Stopped at: Phase 3 context gathered
-Resume file: .planning/phases/03-grafana-dashboards/03-CONTEXT.md
+Last session: 2026-03-05T06:52:11.759Z
+Stopped at: Checkpoint: 03-02 Task 2 human-verify (container health dashboard visual verification)
+Resume file: None

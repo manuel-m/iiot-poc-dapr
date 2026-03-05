@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Structured Logging** - Replace console.log with pino across all Node.js services (completed 2026-03-04)
 - [x] **Phase 2: Observability Infrastructure** - Deploy Loki, Prometheus, and Alloy in Docker Compose (completed 2026-03-04)
-- [ ] **Phase 3: Grafana Dashboards** - Provision Grafana with datasources and pre-built dashboards
+- [x] **Phase 3: Grafana Dashboards** - Provision Grafana with datasources and pre-built dashboards (completed 2026-03-05)
 - [ ] **Phase 4: Alerting** - Add error-rate and container-restart alerts in Grafana
 
 ## Phase Details
@@ -81,5 +81,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Structured Logging | 3/3 | Complete   | 2026-03-04 |
 | 2. Observability Infrastructure | 1/1 | Complete   | 2026-03-04 |
-| 3. Grafana Dashboards | 0/? | Not started | - |
+| 3. Grafana Dashboards | 2/2 | Complete   | 2026-03-05 |
 | 4. Alerting | 0/? | Not started | - |
