@@ -24,7 +24,7 @@ Add two Grafana alert rules provisioned as code: (1) error rate alert that fires
 - All long-running containers monitored: app services, Dapr sidecars, infrastructure (Kafka, MongoDB, InfluxDB, Mosquitto), observability (Loki, Prometheus, Alloy, Grafana)
 - Init containers excluded (they exit by design)
 - Auto-resolve when container stabilizes (no new restarts for the configured period)
-- PromQL against cAdvisor metrics using `image` label (not `name`) per Phase 3 cAdvisor discovery pattern
+- PromQL against cAdvisor metrics using `name` label (matching the working Phase 3 container-health dashboard)
 
 ### Notification channel
 - Grafana UI only — alerts visible in Grafana's Alerting page
