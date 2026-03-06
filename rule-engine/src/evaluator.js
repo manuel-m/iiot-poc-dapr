@@ -1,3 +1,5 @@
+const log = require('./logger').child({ component: 'evaluator' });
+
 const OPERATORS = {
   gt: (value, threshold) => value > threshold,
   gte: (value, threshold) => value >= threshold,
@@ -14,7 +16,7 @@ function evaluate(reading, rules) {
     const comparator = OPERATORS[operator];
 
     if (!comparator) {
-      console.warn(`Unknown operator: ${operator} (rule: ${rule.ruleId})`);
+      log.warn({ operator, ruleId: rule.ruleId }, "Unknown operator in rule");
       continue;
     }
 

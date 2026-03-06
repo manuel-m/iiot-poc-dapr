@@ -1,4 +1,5 @@
 const mqtt = require("mqtt");
+const log = require("./logger").child({ component: "mqtt" });
 
 const MQTT_BROKER_URL = process.env.MQTT_BROKER_URL || "mqtt://localhost:1883";
 
@@ -8,10 +9,10 @@ function getMqttClient() {
   if (!client) {
     client = mqtt.connect(MQTT_BROKER_URL);
     client.on("connect", () => {
-      console.log(`MQTT connected to ${MQTT_BROKER_URL}`);
+      log.info({ broker: MQTT_BROKER_URL }, "MQTT connected");
     });
     client.on("error", (err) => {
-      console.error("MQTT connection error:", err.message);
+      log.error({ err }, "MQTT connection error");
     });
   }
   return client;

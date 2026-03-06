@@ -16,6 +16,8 @@ Build a **proof of concept** IIoT (Industrial Internet of Things) platform capab
 - Visualizing everything in a **real-time React dashboard** with SCADA-inspired views: Monitor (tag browser + per-machine charts), Process View (synoptic), and Alarm Manager (with shelving)
 - Controlling individual machines via **MQTT commands** (start/stop) through a Mosquitto broker, separating the data path (OPC UA) from the control path (MQTT)
 
+- **Supervising** the entire pipeline with centralized structured logging (**pino**), log aggregation (**Loki** + **Grafana Alloy**), container and host metrics (**Prometheus** + **cAdvisor** + **Node Exporter**), pre-built **Grafana** dashboards, and provisioned alert rules — all as code, zero manual setup
+
 The POC simulates an industrial environment with temperature, pressure and vibration sensors exposed through an OPC UA server.
 
 ## 2. Architecture Overview
@@ -97,4 +99,8 @@ sequenceDiagram
 | API               | Express 5.x        | Standard, easy WebSocket middleware integration                |
 | Frontend          | React 19 + Vite    | Reactive components, rich charting ecosystem                   |
 | Charts            | Recharts            | Simple, declarative, native React integration                  |
+| Structured Logging| pino                | JSON (NDJSON) logs with level/service labels for Loki          |
+| Log Aggregation   | Loki + Grafana Alloy| Centralized log search, Docker socket collection               |
+| Metrics           | Prometheus + cAdvisor + Node Exporter | Container CPU/memory/restarts, host metrics    |
+| Dashboards/Alerts | Grafana 12           | Pre-built log and container health dashboards, alert rules     |
 | Containerization  | Docker Compose      | Local orchestration, reproducibility                           |

@@ -107,6 +107,7 @@ services:
       INFLUX_TOKEN: "my-super-secret-token"
       INFLUX_ORG: "iiot-poc"
       INFLUX_BUCKET: "sensors"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   # Dapr sidecar for the consumer
@@ -151,6 +152,7 @@ services:
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
       MQTT_BROKER_URL: "mqtt://mosquitto:1883"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   api-dapr:
@@ -209,6 +211,7 @@ services:
       APP_PORT: "3003"
       MONGO_URL: "mongodb://mongodb:27017"
       MONGO_DB: "iiot-alerts"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   rule-engine-dapr:
@@ -252,6 +255,7 @@ services:
       OPCUA_PORT: "4840"
       SIMULATION_INTERVAL_MS: "2000"
       MQTT_BROKER_URL: "mqtt://mosquitto:1883"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   # --- OPC UA Gateway (OPC UA → Kafka via Dapr) ---
@@ -268,6 +272,7 @@ services:
       OPCUA_ENDPOINT: "opc.tcp://opcua-server:4840/UA/IIoTServer"
       PUBLISHING_INTERVAL_MS: "1000"
       SAMPLING_INTERVAL_MS: "1000"
+      LOG_LEVEL: "info"
     restart: unless-stopped
 
   opcua-gateway-dapr:
@@ -288,8 +293,125 @@ services:
       - opcua-gateway
     restart: unless-stopped
 
+  # --- Observability Stack ---
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: iiot-loki
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - ./observability/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --output-document=- http://localhost:3100/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.13.2
+    container_name: iiot-alloy
+    ports:
+      - "12345:12345"
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      loki:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: iiot-prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./observability/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
+  cadvisor-fix:
+    image: docker:27-cli
+    container_name: iiot-cadvisor-fix
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        while true; do
+          for id in $$(docker ps -q --no-trunc 2>/dev/null); do
+            dir="/layerdb/$$id"
+            [ -f "$$dir/mount-id" ] || { mkdir -p "$$dir"; echo stub > "$$dir/mount-id"; }
+          done
+          sleep 5
+        done
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - cadvisor-layerdb:/layerdb
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    container_name: iiot-cadvisor
+    privileged: true
+    command:
+      - "--docker_only=true"
+      - "--housekeeping_interval=10s"
+      - "--store_container_labels=true"
+    depends_on:
+      - cadvisor-fix
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - /proc:/rootfs/proc:ro
+      - /etc/hostname:/rootfs/etc/hostname:ro
+      - cadvisor-layerdb:/rootfs/var/lib/docker/image/overlayfs/layerdb/mounts
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.0
+    container_name: iiot-node-exporter
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.4.0
+    container_name: iiot-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      loki:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   influxdb-data:
   kafka-data:
   mongodb-data:
   mosquitto-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:
+  cadvisor-layerdb:

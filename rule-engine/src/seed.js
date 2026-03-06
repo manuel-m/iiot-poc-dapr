@@ -1,4 +1,5 @@
 const { MongoClient } = require("mongodb");
+const log = require('./logger').child({ component: 'seed' });
 
 const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017";
 const MONGO_DB = process.env.MONGO_DB || "iiot-alerts";
@@ -46,6 +47,13 @@ async function seed() {
   const db = client.db(MONGO_DB);
   const rulesCollection = db.collection("rules");
 
+  const existingCount = await rulesCollection.countDocuments();
+  if (existingCount > 0) {
+    log.info({ existingCount }, "Rules already exist, skipping seed");
+    await client.close();
+    return;
+  }
+
   // Upsert each rule by ruleId
   for (const rule of defaultRules) {
     await rulesCollection.updateOne(
@@ -53,14 +61,13 @@ async function seed() {
       { $setOnInsert: rule },
       { upsert: true }
     );
-    console.log(`Seeded: ${rule.ruleId} (${rule.name})`);
   }
 
-  console.log(`\nDone. ${defaultRules.length} default rules seeded.`);
+  log.info({ rulesCount: defaultRules.length }, "Default rules seeded");
   await client.close();
 }
 
 seed().catch((err) => {
-  console.error("Seed error:", err);
+  log.error({ err }, "Seed failed");
   process.exit(1);
 });

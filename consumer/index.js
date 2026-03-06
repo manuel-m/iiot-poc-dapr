@@ -1,5 +1,6 @@
 const express = require("express");
 const { InfluxDB, Point } = require("@influxdata/influxdb-client");
+const logger = require("./logger");
 
 // --- Configuration ---
 const APP_PORT = process.env.APP_PORT || 3001;
@@ -61,22 +62,28 @@ app.get("/dapr/subscribe", (req, res) => {
 // Dapr pub/sub message handler
 app.post("/sensor-data", async (req, res) => {
   try {
-    console.log("RAW BODY:", JSON.stringify(req.body, null, 2));
     const data = req.body.data || req.body;
+
+    logger.debug(
+      { sensorId: data.sensorId, value: data.value, type: data.type },
+      "Sensor data received"
+    );
 
     writeToInflux(data);
     stats.processed++;
 
-    if (stats.processed % 10 === 0) {
-      console.log(
-        `Stats: ${stats.processed} processed, ${stats.influxWrites} InfluxDB writes`
+    if (stats.processed % 100 === 0) {
+      logger.debug(
+        { processed: stats.processed, errors: stats.influxWrites },
+        "Consumer stats"
       );
       await writeApi.flush();
     }
 
+    logger.debug({ status: "SUCCESS" }, "Dapr message acknowledged");
     res.json({ status: "SUCCESS" });
   } catch (err) {
-    console.error("Message processing error:", err.message);
+    logger.error({ err }, "InfluxDB write failed");
     res.status(500).json({ error: err.message });
   }
 });
@@ -87,15 +94,15 @@ app.get("/health", (req, res) => {
 });
 
 app.listen(APP_PORT, () => {
-  console.log(`Consumer listening on port ${APP_PORT}`);
-  console.log(`  InfluxDB: ${config.influx.url} (bucket: ${config.influx.bucket})`);
-  console.log("--- Consumer active, waiting for Dapr pub/sub messages ---");
+  logger.info(
+    { port: APP_PORT, influxUrl: config.influx.url, bucket: config.influx.bucket },
+    "Consumer started"
+  );
 });
 
 // Graceful shutdown
 process.on("SIGINT", async () => {
-  console.log("\nStopping consumer...");
+  logger.info("Consumer shutting down");
   await writeApi.close();
-  console.log("Consumer stopped.");
   process.exit(0);
 });

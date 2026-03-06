@@ -1,4 +1,5 @@
 const mqtt = require("mqtt");
+const log = require('./logger').child({ component: 'mqtt-handler' });
 const {
   startMachineSimulation,
   stopMachineSimulation,
@@ -12,12 +13,12 @@ function initMqttCommandHandler() {
   const client = mqtt.connect(MQTT_BROKER_URL);
 
   client.on("connect", () => {
-    console.log(`MQTT connected to ${MQTT_BROKER_URL}`);
+    log.info({ broker: MQTT_BROKER_URL }, "MQTT connected");
     client.subscribe("factory/commands/+", (err) => {
       if (err) {
-        console.error("MQTT subscribe error:", err);
+        log.error({ err }, "MQTT subscribe failed");
       } else {
-        console.log("Subscribed to factory/commands/+");
+        log.info({ topic: "factory/commands/+" }, "Subscribed to MQTT commands");
       }
     });
   });
@@ -32,7 +33,7 @@ function initMqttCommandHandler() {
     try {
       payload = JSON.parse(message.toString());
     } catch (err) {
-      console.error("Invalid MQTT command payload:", message.toString());
+      log.error({ err, topic, message: message.toString() }, "Invalid MQTT command payload");
       return;
     }
 
@@ -41,10 +42,12 @@ function initMqttCommandHandler() {
 
     if (command === "start") {
       success = startMachineSimulation(machineId, SIMULATION_INTERVAL);
+      log.info({ machineId, command }, "Machine command received");
     } else if (command === "stop") {
       success = stopMachineSimulation(machineId);
+      log.info({ machineId, command }, "Machine command received");
     } else {
-      console.warn(`Unknown command "${command}" for ${machineId}`);
+      log.warn({ machineId, command }, "Unknown command received");
     }
 
     // Publish status acknowledgment
@@ -56,7 +59,7 @@ function initMqttCommandHandler() {
   });
 
   client.on("error", (err) => {
-    console.error("MQTT connection error:", err.message);
+    log.error({ err }, "MQTT connection error");
   });
 
   return client;

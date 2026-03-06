@@ -4,6 +4,7 @@ const {
   StatusCodes,
   UAObjectType,
 } = require("node-opcua");
+const log = require('./logger').child({ component: 'address-space' });
 const { generateValue } = require("./sensorSimulation");
 
 // In-memory store: { "machine-001.temperature": { value, isAnomaly, timestamp } }
@@ -85,8 +86,9 @@ function buildAddressSpace(server, machinesConfig) {
     }
   }
 
-  console.log(
-    `Address space built: ${Object.keys(liveValues).length} sensor variables`
+  log.info(
+    { machines: machinesConfig.machines.length, sensorsPerMachine: 3 },
+    "Address space created"
   );
 
   return { namespace, liveValues };
@@ -98,7 +100,7 @@ function startMachineSimulation(machineId, intervalMs) {
 
   const machine = machineConfigs.get(machineId);
   if (!machine) {
-    console.warn(`Unknown machine: ${machineId}`);
+    log.warn({ machineId }, "Unknown machine");
     return false;
   }
 
@@ -116,7 +118,7 @@ function startMachineSimulation(machineId, intervalMs) {
 
   machineIntervals.set(machineId, id);
   machineStates.set(machineId, "running");
-  console.log(`Simulation started for ${machineId}`);
+  log.info({ machineId }, "Simulation started");
   return true;
 }
 
@@ -127,7 +129,7 @@ function stopMachineSimulation(machineId) {
     machineIntervals.delete(machineId);
   }
   machineStates.set(machineId, "stopped");
-  console.log(`Simulation stopped for ${machineId}`);
+  log.info({ machineId }, "Simulation stopped");
   return true;
 }
 
@@ -137,7 +139,7 @@ function startSimulation(machinesConfig, intervalMs = 2000) {
     if (!machine.enabled) continue;
     startMachineSimulation(machine.machineId, intervalMs);
   }
-  console.log(`Sensor simulation started (interval: ${intervalMs}ms)`);
+  log.info({ intervalMs, machines: machinesConfig.machines.filter(m => m.enabled).length }, "Sensor simulation started");
 }
 
 module.exports = {

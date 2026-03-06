@@ -1,17 +1,25 @@
+const log = require("../logger").child({ component: "websocket" });
+
 function setupWebSocket(wss) {
   function broadcast(event, data) {
     const payload = JSON.stringify({ event, data });
+    let errors = 0;
     wss.clients.forEach((client) => {
       if (client.readyState === 1) {
         // WebSocket.OPEN
-        client.send(payload);
+        try {
+          client.send(payload);
+        } catch (err) {
+          errors++;
+          log.error({ err }, "WebSocket broadcast error");
+        }
       }
     });
   }
 
   // Connection management
   wss.on("connection", (ws) => {
-    console.log(`WS client connected (total: ${wss.clients.size})`);
+    log.info({ clientCount: wss.clients.size }, "WebSocket client connected");
 
     ws.on("message", (raw) => {
       try {
@@ -23,7 +31,7 @@ function setupWebSocket(wss) {
     });
 
     ws.on("close", () => {
-      console.log(`WS client disconnected (total: ${wss.clients.size})`);
+      log.info({ clientCount: wss.clients.size }, "WebSocket client disconnected");
     });
   });
 
