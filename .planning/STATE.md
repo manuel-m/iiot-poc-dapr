@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 4 planned and verified
-last_updated: "2026-03-05T11:25:37.875Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-03-06T08:33:56.763Z"
 last_activity: 2026-03-04 — Roadmap created
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03-grafana-dashboards P02 | 10min | 1 tasks | 1 files |
 | Phase 03-grafana-dashboards P01 | 3min | 2 tasks | 2 files |
 | Phase 03-grafana-dashboards P02 | 58min | 2 tasks | 2 files |
+| Phase 04-alerting P01 | 15min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,7 @@ Recent decisions affecting current work:
 - [Phase 03-grafana-dashboards]: allValue '.+' for Loki multi-select variables so {label=~'$var'} regex syntax works correctly in LogQL stream selectors
 - [Phase 03-grafana-dashboards]: Dashboard JSON schemaVersion 41 for Grafana 12 compatibility with provisioned dashboards
 - [Phase 03-grafana-dashboards]: cAdvisor uses image label (not name) for containerd-snapshotter environments — PromQL filter adjusted post-verification
+- [Phase 04-alerting]: Error rate threshold 0.05/sec with 5m pending duration; container restart fires immediately (for: 0s); execErrState: Error to avoid false positives
 
 ### Pending Todos
 
@@ -100,6 +102,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-05T11:25:37.872Z
-Stopped at: Phase 4 planned and verified
-Resume file: .planning/phases/04-alerting/04-01-PLAN.md
+Last session: 2026-03-06T08:33:56.760Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None

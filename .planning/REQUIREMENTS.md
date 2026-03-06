@@ -41,8 +41,8 @@
 
 ### Alerting
 
-- [ ] **ALRT-01**: Grafana alert fires when error rate exceeds threshold for any service
-- [ ] **ALRT-02**: Grafana alert fires when a container restarts unexpectedly
+- [x] **ALRT-01**: Grafana alert fires when error rate exceeds threshold for any service
+- [x] **ALRT-02**: Grafana alert fires when a container restarts unexpectedly
 
 ## v2 Requirements
 
@@ -91,8 +91,8 @@
 | INFRA-01 | Phase 2 | Complete |
 | INFRA-02 | Phase 2 | Complete |
 | INFRA-03 | Phase 2 | Complete |
-| ALRT-01 | Phase 4 | Pending |
-| ALRT-02 | Phase 4 | Pending |
+| ALRT-01 | Phase 4 | Complete |
+| ALRT-02 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 21 total
