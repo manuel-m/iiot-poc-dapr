@@ -16,6 +16,10 @@ An OPC UA server exposes a structured information model of a simulated factory (
 | Storage | InfluxDB (time-series), MongoDB (alerts + rules) |
 | Application | Node.js, Express.js |
 | Frontend | React, Vite, Recharts, Nginx |
+| Structured Logging | pino (NDJSON to stdout) |
+| Log Aggregation | Loki, Grafana Alloy |
+| Metrics | Prometheus, cAdvisor, Node Exporter |
+| Dashboards & Alerts | Grafana |
 | Orchestration | Docker Compose |
 
 ---
@@ -188,6 +192,12 @@ graph LR
     API --> AD["api-dapr"]
     RULE --> RD["rule-engine-dapr"]
     OPCUA_GW --> OPCUA_GWD["opcua-gateway-dapr"]
+
+    LOKI["loki"] -->|healthy| ALLOY["alloy"]
+    LOKI -->|healthy| GRAFANA["grafana"]
+    PROM["prometheus"] -->|started| GRAFANA
+    CADVISOR["cadvisor"] -->|started| PROM
+    NODE_EXP["node-exporter"] -->|started| PROM
 ```
 
 ---
@@ -330,8 +340,14 @@ Indexes: `timestamp` (desc), compound `severity` + `acknowledged`.
 | 15 | `rule-engine-seed` | ./rule-engine | iiot-rule-engine-seed | — | Seed default rules (one-shot) |
 | 16 | `rule-engine` | ./rule-engine | iiot-rule-engine | 3003 | Alert rule evaluator |
 | 17 | `rule-engine-dapr` | daprio/daprd:1.16.9 | iiot-rule-engine-dapr | 3500 | Dapr sidecar |
+| 18 | `loki` | grafana/loki:3.4.2 | iiot-loki | 3100 | Log aggregation (30-day retention) |
+| 19 | `alloy` | grafana/alloy:v1.13.2 | iiot-alloy | 12345 | Docker log collector |
+| 20 | `prometheus` | prom/prometheus:v3.2.1 | iiot-prometheus | 9090 | Metrics TSDB |
+| 21 | `cadvisor` | gcr.io/cadvisor/cadvisor:v0.52.1 | iiot-cadvisor | 8080 | Container metrics exporter |
+| 22 | `node-exporter` | prom/node-exporter:v1.9.0 | iiot-node-exporter | 9100 | Host metrics exporter |
+| 23 | `grafana` | grafana/grafana:12.4.0 | iiot-grafana | 3000 | Dashboards + alerting |
 
-Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`, `mosquitto-data`.
+Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`, `mosquitto-data`, `loki-data`, `prometheus-data`, `grafana-data`, `cadvisor-layerdb`.
 
 ---
 
@@ -355,6 +371,153 @@ Named volumes: `influxdb-data`, `kafka-data`, `mongodb-data`, `mosquitto-data`.
 | `MQTT_BROKER_URL` | `mqtt://mosquitto:1883` | opcua-server, api |
 | `PUBLISHING_INTERVAL_MS` | `1000` | opcua-gateway |
 | `SAMPLING_INTERVAL_MS` | `1000` | opcua-gateway |
+
+---
+
+## Supervision & Observability Stack
+
+The supervision layer adds centralized logging, metrics collection, dashboards, and alerting on top of the existing IIoT pipeline. All components are provisioned as code and start automatically with `docker compose up`.
+
+### Observability Overview
+
+```mermaid
+graph TB
+    subgraph Application Services
+        OPCUA_SRV["OPC UA Server"]
+        OPCUA_GW["OPC UA Gateway"]
+        CONSUMER["Consumer"]
+        API["API"]
+        RULE["Rule Engine"]
+        DASH["Dashboard (Nginx)"]
+    end
+
+    subgraph Dapr Sidecars
+        D1["consumer-dapr"]
+        D2["api-dapr"]
+        D3["rule-engine-dapr"]
+        D4["opcua-gateway-dapr"]
+    end
+
+    subgraph Infrastructure
+        KAFKA["Kafka"]
+        INFLUX["InfluxDB"]
+        MONGO["MongoDB"]
+        MQTT["Mosquitto"]
+    end
+
+    subgraph Observability Stack
+        ALLOY["Grafana Alloy<br/>:12345"]
+        LOKI["Loki<br/>:3100"]
+        PROM["Prometheus<br/>:9090"]
+        CADVISOR["cAdvisor<br/>:8080"]
+        NODE_EXP["Node Exporter<br/>:9100"]
+        GRAFANA["Grafana<br/>:3000"]
+    end
+
+    ALLOY -->|"Docker socket<br/>log collection"| LOKI
+    CADVISOR -->|"container metrics<br/>scrape :8080"| PROM
+    NODE_EXP -->|"host metrics<br/>scrape :9100"| PROM
+    LOKI --> GRAFANA
+    PROM --> GRAFANA
+    GRAFANA -->|"alert rules"| GRAFANA
+```
+
+### Log Collection Pipeline
+
+```mermaid
+sequenceDiagram
+    participant SVC as App Service (pino)
+    participant DOCKER as Docker Engine
+    participant ALLOY as Grafana Alloy
+    participant LOKI as Loki
+    participant GRAFANA as Grafana
+
+    SVC->>DOCKER: stdout (NDJSON)
+    DOCKER->>ALLOY: Docker socket (/var/run/docker.sock)
+    ALLOY->>ALLOY: Extract labels (service, level)
+    ALLOY->>LOKI: Push log stream
+    GRAFANA->>LOKI: LogQL query
+    GRAFANA->>GRAFANA: Render dashboard / evaluate alert
+```
+
+### Metrics Collection Pipeline
+
+```mermaid
+sequenceDiagram
+    participant CONTAINERS as Docker Containers
+    participant HOST as Linux Host
+    participant CADVISOR as cAdvisor
+    participant NODE_EXP as Node Exporter
+    participant PROM as Prometheus
+    participant GRAFANA as Grafana
+
+    CONTAINERS->>CADVISOR: /sys/fs/cgroup, /var/run/docker.sock
+    HOST->>NODE_EXP: /proc, /sys
+    PROM->>CADVISOR: scrape :8080/metrics (15s)
+    PROM->>NODE_EXP: scrape :9100/metrics (15s)
+    GRAFANA->>PROM: PromQL query
+    GRAFANA->>GRAFANA: Render dashboard / evaluate alert
+```
+
+### Observability Components
+
+| # | Service | Image | Container | Port | Role |
+|---|---|---|---|---|---|
+| 18 | `loki` | grafana/loki:3.4.2 | iiot-loki | 3100 | Log aggregation (30-day retention) |
+| 19 | `alloy` | grafana/alloy:v1.13.2 | iiot-alloy | 12345 | Docker log collector (replaces EOL Promtail) |
+| 20 | `prometheus` | prom/prometheus:v3.2.1 | iiot-prometheus | 9090 | Metrics TSDB (cAdvisor + Node Exporter scrape) |
+| 21 | `cadvisor` | gcr.io/cadvisor/cadvisor:v0.52.1 | iiot-cadvisor | 8080 | Container CPU/memory/restart metrics |
+| 22 | `node-exporter` | prom/node-exporter:v1.9.0 | iiot-node-exporter | 9100 | Host CPU/memory/disk metrics |
+| 23 | `grafana` | grafana/grafana:12.4.0 | iiot-grafana | 3000 | Dashboards, log exploration, alerting |
+
+Named volumes: `loki-data`, `prometheus-data`, `grafana-data`, `cadvisor-layerdb`.
+
+### Structured Logging
+
+All 5 Node.js services use **pino** for structured JSON logging:
+
+- Per-service `logger.js` singleton with string-level labels, ISO timestamps, and `service` field
+- Child loggers via `logger.child({ component })` for sub-module context
+- High-volume sensor data logged at `debug` level (hidden at default `info` LOG_LEVEL)
+- `formatters.level` converts numeric pino levels to string labels for Loki `{level="error"}` queries
+
+### Grafana Dashboards (Provisioned as Code)
+
+All dashboards and datasources are file-provisioned and survive `docker compose down -v`.
+
+| Dashboard | UID | Datasource | Panels |
+|---|---|---|---|
+| Log Overview | `iiot-log-overview` | Loki | Log Volume, Error Rate, Level Distribution, Log Stream |
+| Container Health | `iiot-container-health` | Prometheus | Top-5 Summary, App Services, Dapr Sidecars, Infrastructure, Observability |
+
+Dashboard files live in `observability/grafana/provisioning/dashboards/json/`.
+
+### Grafana Alerting (Provisioned as Code)
+
+Two alert rules provisioned via `observability/grafana/provisioning/alerting/rules.yaml`:
+
+| Rule | UID | Datasource | Query | Threshold |
+|---|---|---|---|---|
+| High Error Rate | `iiot-alrt-01-error-rate` | Loki | `rate({service=~".+"} \| level="error" [5m])` per service | > 0.05 errors/sec for 5m |
+| Container Restart | `iiot-alrt-02-restart` | Prometheus | `changes(container_start_time_seconds{name=~"iiot-.*"}[5m])` | > 0 (immediate) |
+
+Alert data pipeline follows the A (query) -> B (reduce) -> C (threshold) pattern with `condition: C`.
+
+### Observability Configuration
+
+```
+observability/
+  alloy/config.alloy           # Docker socket -> Loki pipeline (service/level label extraction)
+  loki/loki-config.yaml        # Single-node config, filesystem storage, 30-day retention
+  prometheus/prometheus.yaml    # cAdvisor + Node Exporter scrape targets (15s interval)
+  grafana/provisioning/
+    datasources/datasources.yaml   # Loki (uid: loki, default) + Prometheus (uid: prometheus)
+    dashboards/
+      provider.yaml                # Auto-discover JSON dashboards in json/ subdirectory
+      json/log-overview.json       # Log analysis dashboard (4 panels, 3 variables)
+      json/container-health.json   # Container health dashboard (28 panels, 5 row groups)
+    alerting/rules.yaml            # Error rate + container restart alert rules
+```
 
 ---
 
